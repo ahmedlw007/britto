@@ -10,7 +10,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#10181D;--card:#18232A;--ink:#E6EDF2;--mut:#9FB0BC;--line:#566772;--bd:#33434E;--soft:#25323B;--ac:#8DB8D6;--ac2:#6FCF9F;--on:#0C1A22;--acbg:#1F3646;--warn:#FDBA74;--warnbg:#43260F;--ash:#3A4149;--ashink:#C5CBD3;--kin:#1F4A34;--kinb:#1F4A34;--wed:#46273E;--wedb:#46273E;--pfill:rgba(255,255,255,.12);--kinline:#2F7A52;--wedline:#8C4F7B;--cpbg:#22303A}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,"Hind Siliguri",system-ui,sans-serif}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 h1,h2,h3,p{margin:0}
 .btn{min-height:44px;padding:0 16px;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);font-weight:600}
@@ -34,6 +34,7 @@ h1,h2,h3,p{margin:0}
 #login .card{width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px}
 .af{display:flex;flex-direction:column;gap:14px}
 .fl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500}
+.fl textarea{min-height:88px;padding:10px 12px;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);font-weight:400;width:100%;resize:vertical}
 .fl input,.fl select{height:44px;padding:0 12px;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);font-weight:400;width:100%}
 .demo{font-size:12.5px;border-top:1px solid var(--soft);padding-top:12px;display:flex;flex-direction:column;gap:8px}
 .demo button{min-height:44px;text-align:left;border:1.5px dashed var(--line);border-radius:10px;background:none;padding:6px 12px}
@@ -76,13 +77,48 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 #note{font-size:13px;color:var(--warn);background:var(--warnbg);border-radius:10px;padding:8px 12px}
 </style>
 <header>
-<div><h1 class="brand">বৃত্ত</h1><p class="mut who" id="who"></p></div>
+<button class="ib" id="menuBtn" data-act="menu" aria-label="Open menu" aria-expanded="false" aria-controls="sb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+<div class="bb"><h1 class="brand">বৃত্ত</h1><p class="mut who" id="who"></p></div>
 <div class="hbtns">
-<button class="btn pri" data-act="add">Add member</button>
-<button class="btn" data-act="appr" id="apprBtn" hidden>Admin</button>
-<button class="btn" data-act="logout">Log out</button>
+<button class="btn pri dk" data-act="add">Add member</button>
+<button class="btn dk" data-act="appr" id="apprBtn" hidden>Admin</button>
+<button class="btn dk" data-act="logout">Log out</button>
+<button class="ib" data-act="updates" aria-label="Updates"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg><span class="bdg" id="updBadge" hidden></span></button>
 </div>
 </header>
+
+<style>
+.ib{position:relative;width:44px;height:44px;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);display:flex;align-items:center;justify-content:center;color:var(--ink);flex-shrink:0}
+.bdg{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#B4233C;color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center}
+#menuBtn{display:none}
+.sb{position:fixed;top:0;left:0;bottom:0;z-index:25;width:min(86vw,340px);background:var(--card);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px;transform:translateX(-105%);transition:transform .2s;visibility:hidden}
+.sb.open{transform:none;visibility:visible}
+.sbov{position:fixed;inset:0;z-index:24;background:rgba(0,0,0,.45);display:none}.sbov.open{display:block}
+.sbme{display:flex;gap:12px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--soft)}
+.sbme .av{width:52px;height:52px}.sbme b{display:block;font-size:16px}.sbme span{font-size:12.5px;color:var(--mut)}
+.sb .btn{width:100%;text-align:left}
+.sbg{border-top:1px solid var(--soft);padding-top:6px}
+.sbgh{width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;background:none;text-align:left;padding:0 4px}
+.sbgh b{font-size:15px}.sbgh small{display:block;font-size:12px;color:var(--mut)}
+.sbgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 0 10px}.sbgrid .p{width:100%}
+.sbx{display:flex;justify-content:space-between;align-items:center}
+@media (max-width:760px){
+header{display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
+#menuBtn{display:flex}.bb{text-align:center}.who,.dk{display:none!important}
+.hbtns{justify-content:flex-end}
+}
+@media (min-width:761px){.sb,.sbov{display:none!important}}
+</style>
+<div class="sbov" id="sbOv" data-act="closeMenu"></div>
+<nav class="sb" id="sb" aria-label="Menu">
+<div class="sbx"><span class="mut" style="font-size:12.5px">Menu</span><button class="ib" data-act="closeMenu" aria-label="Close menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="sbme" id="sbMe"></div>
+<button class="btn pri" data-act="add">Add member</button>
+<button class="btn" data-act="appr" id="sbAdmin" hidden>Admin actions</button>
+<div id="sbGens"></div>
+<button class="btn" data-act="compose">Send an update</button>
+<button class="btn" data-act="logout">Log out</button>
+</nav>
 <div id="note" hidden></div>
 
 <style>
@@ -108,6 +144,7 @@ main{display:flex;gap:16px;align-items:flex-start}
 .p .pf{width:64px;height:64px;border-radius:10px;background:var(--acbg);color:var(--ac);font-weight:600;font-size:18px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
 .p .pf img{width:100%;height:100%;object-fit:cover}
 .p b{flex-shrink:0;width:100%;font-size:12.5px;line-height:16px;max-height:32px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.p .rel{flex-shrink:0;font-size:10.5px;line-height:13px;font-weight:600;color:var(--mut)}
 .p .yr{flex-shrink:0;font-size:11px;line-height:14px;color:var(--mut)}
 .p .lb{position:absolute;top:5px;right:5px;width:18px;height:18px;border-radius:50%;background:var(--ashink);font-size:10.5px;font-weight:700;line-height:18px;text-align:center}
 .p.on{background:var(--acbg);outline:2px solid var(--ink);outline-offset:2px}
@@ -201,7 +238,7 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 #verify{background:var(--bg);border-radius:10px;padding:4px 12px}
 #verify .row:first-child{border-top:0}
 .pend{border:1.5px solid var(--soft);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tabs .btn{padding:0 6px;font-size:13px}.tabs .btn.on{border-color:var(--ac);background:var(--acbg)}
+.tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.tabs .btn{padding:0 6px;font-size:13px}.tabs .btn.on{border-color:var(--ac);background:var(--acbg)}
 .acts{display:flex;flex-wrap:wrap;gap:8px}.acts .btn{flex:1 1 120px;font-size:13px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13px;max-width:90vw}
 </style>
@@ -233,7 +270,7 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 
 <div class="modal" id="apprM"><div class="sheet">
 <h2 style="font-size:19px">Admin</h2>
-<div class="tabs"><button class="btn" data-act="tab" data-t="subs">New members</button><button class="btn" data-act="tab" data-t="users">Accounts</button><button class="btn" data-act="tab" data-t="code">Invite code</button></div>
+<div class="tabs"><button class="btn" data-act="tab" data-t="subs">New members</button><button class="btn" data-act="tab" data-t="users">Accounts</button><button class="btn" data-act="tab" data-t="upd">Updates</button><button class="btn" data-act="tab" data-t="code">Invite code</button></div>
 <div id="apprList" style="display:flex;flex-direction:column;gap:10px"></div>
 <button class="btn" data-act="closeAppr">Close</button>
 </div></div>
@@ -243,6 +280,21 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 <div id="phSlots"></div>
 <div class="two"><button class="btn" data-act="closePh">Cancel</button><button class="btn pri" data-act="savePh">Save photos</button></div>
 </div></div>
+<div class="modal" id="updM"><div class="sheet">
+<div class="sbx"><h2 style="font-size:19px">Updates</h2><button class="ib" data-act="closeUpd" aria-label="Close updates"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<form id="updForm" class="af">
+<label class="fl">Share a short update with the family<textarea id="updText" maxlength="500" rows="3" placeholder="Eid gathering at the village home on Friday"></textarea></label>
+<div class="err" id="updErr" role="alert"></div>
+<button class="btn pri" type="submit">Send update</button>
+</form>
+<div id="updList" style="display:flex;flex-direction:column;gap:10px"></div>
+</div></div>
+<style>
+.upd{border:1.5px solid var(--soft);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.upd .h{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mut)}.upd .h b{color:var(--ink)}
+.upd p{white-space:pre-wrap;overflow-wrap:anywhere}
+.upd .x{align-self:flex-start;min-height:36px;font-size:12.5px}
+</style>
 <div id="toast" hidden role="status"></div>
 
 <script type="module" src="app.js"></script>

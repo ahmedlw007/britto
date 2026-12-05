@@ -18,7 +18,7 @@ const FIELDS = ["name", "nick", "sex", "gen", "f", "m", "s", "fn", "mn", "dob", 
 const STG = ["Childhood", "Youth", "Recent"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const S = { people: [], subs: [], pendUsers: [], users: [], user: null, sel: null, open: {}, edit: null, ph: [], phId: null, phFor: "modal", tab: "subs", cache: {}, unsub: [], unsubMe: null, registering: false, first: true, tempPw: {}, delArm: false };
+const S = { updates: [], updMine: [], updPend: [], sbGen: 0, people: [], subs: [], pendUsers: [], users: [], user: null, sel: null, open: {}, edit: null, ph: [], phId: null, phFor: "modal", tab: "subs", cache: {}, unsub: [], unsubMe: null, registering: false, first: true, tempPw: {}, delArm: false };
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -85,9 +85,19 @@ function show(box) {
   ["loadBox", "loginForm", "regForm", "pendBox"].forEach(id => $("#" + id).hidden = id !== box);
   $("#login").hidden = !box; $("#app").hidden = !!box;
 }
-function stopData() { S.unsub.forEach(u => u()); S.unsub = []; S.people = []; S.subs = []; S.pendUsers = []; S.first = true; S.cache = {}; }
+function stopData() { S.unsub.forEach(u => u()); S.unsub = []; S.updates = []; S.updMine = []; S.updPend = []; S.people = []; S.subs = []; S.pendUsers = []; S.first = true; S.cache = {}; }
 function startData() {
   if (S.unsub.length) return;
+  const updQ = (key, q) => S.unsub.push(onSnapshot(q, snap => {
+    S[key] = snap.docs.map(d => { const x = d.data({ serverTimestamps: "estimate" }); return { id: d.id, ...x, at: x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : Date.now() }; }).sort((a, b) => b.at - a.at);
+    if (key === "updates") S.updates = S.updates.slice(0, 100);
+    renderBadge(); renderHead(); renderSide();
+    if ($("#updM").classList.contains("open")) { markSeen(); renderUpdates(); }
+    if ($("#apprM").classList.contains("open") && S.tab === "upd") renderAdmin();
+  }, fail));
+  updQ("updates", query(collection(db, "updates"), where("status", "==", "ok")));
+  updQ("updMine", query(collection(db, "updates"), where("by", "==", S.user.uid), where("status", "==", "pending")));
+  if (isAdmin()) updQ("updPend", query(collection(db, "updates"), where("status", "==", "pending")));
   S.unsub.push(onSnapshot(collection(db, "members"), q => {
     S.people = q.docs.map(d => ({ id: d.id, ...d.data() }));
     if (S.first) { S.first = false; if (!mobile()) S.people.forEach(p => S.open[p.id] = 1); }
@@ -117,10 +127,11 @@ onAuthStateChanged(auth, user => {
 /* ---------- tree ---------- */
 const shown = p => p.nick || p.name;
 const initials = s => String(s).split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
-function pill(p) { return `<button data-gen="${p.gen}" class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}${p.late ? " (late)" : ""}">${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
+const relOf = p => hasPar(p) ? (p.sex === "F" ? "Daughter" : "Son") : "";
+function pill(p, rel) { return `<button data-gen="${p.gen}" class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}${rel ? ", " + rel : ""}${p.late ? " (late)" : ""}">${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}${rel == null ? "" : `<span class="rel">${rel || "&nbsp;"}</span>`}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
 function unit(id, seen) {
   const a = A(id); if (!a || seen[id]) return ""; seen[id] = 1; const b = A(a.s) || partners(a).find(x => !seen[x.id] && outside(x)); if (b) seen[b.id] = 1; const k = kidsOf(a, b), o = !!S.open[id];
-  return `<li${o && k.length ? ' class="wide"' : ""}><div class="cp${b || k.length ? " bx" : ""}"><div class="u">${pill(a)}${b ? pill(b) : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}" aria-label="${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}">${k.length} ${k.length > 1 ? "children" : "child"} ${arrow(o)}</button></div>` + (o ? `<ul${k.length > 2 ? ' class="g2"' : ""}>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "</div>") + `</li>`;
+  return `<li${o && k.length ? ' class="wide"' : ""}><div class="cp${b || k.length ? " bx" : ""}"><div class="u">${pill(a, relOf(a))}${b ? pill(b, "Married to") : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}" aria-label="${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}">${k.length} ${k.length > 1 ? "children" : "child"} ${arrow(o)}</button></div>` + (o ? `<ul${k.length > 2 ? ' class="g2"' : ""}>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "</div>") + `</li>`;
 }
 function blank(root, html) {
   for (let k = root.gen - 1; k >= 1; k--) {
@@ -181,10 +192,50 @@ ${A(p.s) ? "" : `<button class="btn" style="margin-top:8px;width:100%" data-act=
 function renderHead() {
   if (!S.user) return;
   $("#who").textContent = "Signed in as " + (S.user.name || S.user.phone) + " (" + S.user.role + ")";
-  const b = $("#apprBtn"); b.hidden = !isAdmin(); b.textContent = "Admin (" + (S.subs.length + S.pendUsers.length) + ")";
+  const b = $("#apprBtn"); b.hidden = !isAdmin(); b.textContent = "Admin (" + adminCount() + ")";
   const n = $("#note"); n.hidden = isAdmin() || !S.subs.length; n.textContent = S.subs.length + " of your additions are waiting for admin approval and are not in the tree yet.";
 }
-function render() { if (!S.user || S.user.role === "pending") return; renderHead(); renderGens(); renderTree(); renderProf(); }
+function render() { if (!S.user || S.user.role === "pending") return; renderHead(); renderGens(); renderTree(); renderProf(); renderSide(); }
+
+/* ---------- mobile sidebar ---------- */
+function renderSide() {
+  if (!S.user) return;
+  const u = S.user, me = S.people.find(p => p.tel && normPhone(p.tel) === u.phone), face = me && me.thumb;
+  $("#sbMe").innerHTML = `<div class="av">${face ? `<img src="${esc(face)}" alt="">` : esc(initials(u.name || u.phone || "?"))}</div><div><b>${esc(u.name || "No name")}</b><span>${esc(u.phone || "")} · ${esc(u.role)}${me ? " · " + genName(me.gen) : ""}</span></div>`;
+  const a = $("#sbAdmin"); a.hidden = !isAdmin(); a.textContent = "Admin actions (" + adminCount() + ")";
+  const gs = S.people.length ? Array.from({ length: maxGen() }, (_, i) => i + 1).filter(g => S.people.some(p => p.gen === g)) : [];
+  $("#sbGens").innerHTML = gs.map(g => {
+    const all = S.people.filter(p => p.gen === g).sort((x, y) => outside(x) - outside(y) || byDob(x, y)), born = all.filter(p => !outside(p)), o = S.sbGen === g;
+    return `<div class="sbg"><button class="sbgh" data-act="sbGen" data-g="${g}" aria-expanded="${o}"><span><b>${genName(g)}</b><small>Members ${born.length} · Late ${born.filter(p => p.late).length}</small></span><span aria-hidden="true">${arrow(o)}</span></button>${o ? `<div class="sbgrid t">${all.map(p => pill(p)).join("")}</div>` : ""}</div>`;
+  }).join("");
+}
+function menu(open) { $("#sb").classList.toggle("open", open); $("#sbOv").classList.toggle("open", open); $("#menuBtn").setAttribute("aria-expanded", open); }
+
+/* ---------- updates ---------- */
+const seenKey = () => "britto-upd-seen-" + (S.user ? S.user.uid : "");
+function lastSeen() { try { return +localStorage.getItem(seenKey()) || 0; } catch (e) { return 0; } }
+function markSeen() { try { localStorage.setItem(seenKey(), String(Date.now())); } catch (e) {} renderBadge(); }
+function renderBadge() {
+  const n = S.updates.filter(x => x.at > lastSeen() && x.by !== (S.user && S.user.uid)).length, b = $("#updBadge");
+  b.hidden = !n; b.textContent = n > 9 ? "9+" : String(n);
+}
+function when(ms) {
+  const m = Math.round((Date.now() - ms) / 60000);
+  if (m < 1) return "Just now"; if (m < 60) return m + " min ago"; if (m < 1440) return Math.round(m / 60) + " h ago";
+  const d = new Date(ms); return d.getDate() + " " + MON[d.getMonth()] + " " + d.getFullYear();
+}
+const adminCount = () => S.subs.length + S.pendUsers.length + S.updPend.length;
+const updCard = (x, extra) => `<div class="upd"><div class="h"><b>${esc(x.byName || "Family member")}</b><span>${when(x.at)}</span></div><p>${esc(x.text)}</p>${extra}</div>`;
+function pendUpdHtml() {
+  return S.updPend.length ? S.updPend.map(x => updCard(x, `<div class="two"><button class="btn" data-act="rejectUpd" data-id="${x.id}">Reject</button><button class="btn pri" data-act="approveUpd" data-id="${x.id}">Approve</button></div>`)).join("") : `<p class="mut">No updates are waiting for approval.</p>`;
+}
+function renderUpdates() {
+  const mine = S.updMine.map(x => updCard(x, `<span class="tag" style="align-self:flex-start">Waiting for admin approval</span><button class="btn x" data-act="delUpd" data-id="${x.id}">Withdraw</button>`)).join("");
+  const pend = isAdmin() && S.updPend.length ? `<div class="hd">Waiting for your approval</div>` + pendUpdHtml() + `<div class="hd">Published</div>` : "";
+  const ok = S.updates.length ? S.updates.map(x => updCard(x, isAdmin() || x.by === S.user.uid ? `<button class="btn x" data-act="delUpd" data-id="${x.id}">Delete</button>` : "")).join("") : `<p class="mut">No updates yet. Share the first one.</p>`;
+  $("#updList").innerHTML = mine + pend + ok;
+}
+function openUpdates(focus) { menu(false); $("#updErr").textContent = ""; renderUpdates(); markSeen(); $("#updM").classList.add("open"); if (focus) $("#updText").focus(); }
 
 /* ---------- photos ---------- */
 function renderPh() {
@@ -276,6 +327,8 @@ Father: ${esc(pn(p.f, p.fn))} · Mother: ${esc(pn(p.m, p.mn))} · Spouse: ${p.s 
     el.innerHTML = S.users.map(u => { const me = u.uid === S.user.uid; return `<div class="pend"><b>${esc(u.name || "No name")} <span class="tag">${esc(u.role)}</span></b>
 <div class="mut" style="font-size:12.5px">${esc(u.phone || "")}${me ? " · this is you" : ""}${S.tempPw[u.uid] ? `<br>New password: <b style="color:var(--ink)">${esc(S.tempPw[u.uid])}</b> (pass it on, it is shown only here)` : ""}</div>
 ${me ? "" : `<div class="acts">${u.role === "pending" ? `<button class="btn pri" data-act="role" data-id="${u.uid}" data-r="member">Approve account</button>` : ""}${u.role === "member" ? `<button class="btn" data-act="role" data-id="${u.uid}" data-r="admin">Make admin</button>` : ""}${u.role === "admin" ? `<button class="btn" data-act="role" data-id="${u.uid}" data-r="member">Remove admin</button>` : ""}${u.role !== "pending" ? `<button class="btn" data-act="resetPw" data-id="${u.uid}">Reset password</button>` : ""}<button class="btn" data-act="delUser" data-id="${u.uid}">${u.role === "pending" ? "Reject" : "Remove account"}</button></div>`}</div>`; }).join("");
+  } else if (S.tab === "upd") {
+    el.innerHTML = pendUpdHtml();
   } else {
     el.innerHTML = `<p class="mut">Loading…</p>`;
     let code = ""; try { const d = await getDoc(doc(db, "config", "app")); code = d.exists() ? d.data().inviteCode || "" : ""; } catch (e) { fail(e); return; }
@@ -288,7 +341,16 @@ ${me ? "" : `<div class="acts">${u.role === "pending" ? `<button class="btn pri"
 const ACT = {
   showReg: () => { $("#rerr").textContent = ""; show("regForm"); },
   showLogin: () => { $("#lerr").textContent = ""; show("loginForm"); },
-  logout: () => signOut(auth),
+  logout: () => { menu(false); signOut(auth); },
+  menu: () => menu(!$("#sb").classList.contains("open")),
+  closeMenu: () => menu(false),
+  sbGen: t => { const g = +t.dataset.g; S.sbGen = S.sbGen === g ? 0 : g; renderSide(); },
+  updates: () => openUpdates(false),
+  compose: () => openUpdates(true),
+  closeUpd: () => $("#updM").classList.remove("open"),
+  approveUpd: async t => { try { await updateDoc(doc(db, "updates", t.dataset.id), { status: "ok", createdAt: serverTimestamp() }); toast("Update approved and published."); } catch (e) { fail(e); } },
+  rejectUpd: async t => { try { await deleteDoc(doc(db, "updates", t.dataset.id)); toast("Update rejected."); } catch (e) { fail(e); } },
+  delUpd: async t => { try { await deleteDoc(doc(db, "updates", t.dataset.id)); toast("Update deleted."); } catch (e) { fail(e); } },
   sel: t => { S.sel = t.dataset.id; render(); },
   closeProf: () => { S.sel = null; render(); },
   tog: t => { const id = t.dataset.id; S.open[id] = id.startsWith("ph:") ? S.open[id] === false : !S.open[id]; renderTree(); },
@@ -330,7 +392,16 @@ const ACT = {
   delUser: async t => { try { await api("deleteUser", { uid: t.dataset.id }); toast("Account removed."); renderAdmin(); } catch (e) { fail(e); } },
   saveCode: async () => { const v = $("#codeIn").value.trim().toUpperCase(); if (v.length < 6) { toast("Use at least 6 characters."); return; } try { await setDoc(doc(db, "config", "app"), { inviteCode: v }, { merge: true }); toast("Invite code saved."); renderAdmin(); } catch (e) { fail(e); } }
 };
-document.addEventListener("click", e => { const t = e.target.closest("[data-act]"); if (t && ACT[t.dataset.act]) ACT[t.dataset.act](t); });
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-act]"); if (!t || !ACT[t.dataset.act]) return;
+  if (t.closest("#sb") && !["sbGen", "menu", "closeMenu"].includes(t.dataset.act)) menu(false);
+  ACT[t.dataset.act](t);
+});
+$("#updForm").addEventListener("submit", async e => {
+  e.preventDefault(); const v = $("#updText").value.trim(), er = $("#updErr"); er.textContent = "";
+  if (!v) { er.textContent = "Write a message first."; return; }
+  try { await addDoc(collection(db, "updates"), { text: v.slice(0, 500), by: S.user.uid, byName: S.user.name || S.user.phone, status: isAdmin() ? "ok" : "pending", createdAt: serverTimestamp() }); $("#updText").value = ""; toast(isAdmin() ? "Update published." : "Update sent to an admin for approval."); } catch (err) { fail(err); }
+});
 document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.slot !== undefined && t.files && t.files[0]) readPhoto(t.files[0], +t.dataset.slot); });
 $("#mForm").addEventListener("submit", submitForm);
 $("#mForm").addEventListener("input", e => {
