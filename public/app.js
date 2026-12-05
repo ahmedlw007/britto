@@ -22,8 +22,10 @@ const fmt = d => { if (!d) return "Not added"; const a = d.split("-"); return +a
 const nm = id => A(id) ? A(id).name : "Not added yet";
 const pn = (id, t) => A(id) ? A(id).name : t ? t + " (not in the tree)" : "Not added yet";
 const latest = a => { a = a || []; return a[2] || a[1] || a[0] || ""; };
-const kidsOf = (a, b) => S.people.filter(p => [p.f, p.m].some(x => x && (x === a.id || (b && x === b.id)))).sort((x, y) => (x.dob || "9").localeCompare(y.dob || "9"));
-const sibsOf = (f, m, self) => S.people.filter(p => p.id !== self && ((f && p.f === f) || (m && p.m === m)));
+const kidsOf = (a, b) => S.people.filter(p => [p.f, p.m].some(x => x && (x === a.id || (b && x === b.id)))).sort((x, y) => (x.dob || "9").localeCompare(y.dob || "9") || String(x.name).localeCompare(String(y.name)));
+const byDob = (x, y) => (x.dob || "9").localeCompare(y.dob || "9") || String(x.name).localeCompare(String(y.name));
+const sibsOf = (f, m, self) => S.people.filter(p => p.id !== self && ((f && p.f === f) || (m && p.m === m))).sort(byDob);
+const maxGen = () => S.people.length ? Math.max(...S.people.map(p => p.gen)) : 1;
 const normPhone = v => { let d = String(v).replace(/\D/g, ""); if (d.startsWith("880")) d = d.slice(2); return d; };
 const pick = o => { const r = {}; FIELDS.forEach(k => r[k] = o[k] === undefined ? "" : o[k]); r.late = !!o.late; r.gen = +o.gen || 1; return r; };
 let tt; const toast = m => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 4500); };
@@ -102,13 +104,21 @@ function unit(id, seen) {
   const a = A(id); if (!a || seen[id]) return ""; seen[id] = 1; const b = A(a.s); if (b) seen[b.id] = 1; const k = kidsOf(a, b), o = !!S.open[id];
   return `<li><div class="u">${pill(a)}${b ? pill(b) : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}">${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}</button>` + (o ? `<ul>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "") + `</li>`;
 }
+function blank(root, html) {
+  for (let k = root.gen - 1; k >= 1; k--) {
+    const key = "ph:" + root.id + ":" + k, o = S.open[key] !== false;
+    html = `<li><div class="u"><div class="p blank"><span class="tx"><b>Not added yet</b><span>Gen ${k}</span></span></div></div><button class="tg" data-act="tog" data-id="${key}" aria-expanded="${o}">${o ? "Hide" : "Show"} next generation</button>${o ? `<ul>${html}</ul>` : ""}</li>`;
+  }
+  return html;
+}
 function renderTree() {
-  if (!S.people.length) { $("#tree").innerHTML = `<p class="mut">The tree is empty. ${isAdmin() ? "Use Add member to enter the first person (Gen 1), then add their spouse and children from their profile." : "An admin needs to add the first members."}</p>`; return; }
-  const seen = {}, min = Math.min(...S.people.map(x => x.gen)), roots = S.people.filter(p => !A(p.f) && !A(p.m) && p.gen === min);
-  $("#tree").innerHTML = `<ul>${roots.map(r => unit(r.id, seen)).join("")}</ul>`;
+  if (!S.people.length) { $("#tree").innerHTML = `<p class="mut">The tree is empty. Use Add member to enter the first person, in whichever generation they belong to.</p>`; return; }
+  const seen = {}, hasPar = p => !!(A(p.f) || A(p.m));
+  const roots = S.people.filter(p => !hasPar(p) && !(A(p.s) && hasPar(A(p.s)))).sort((x, y) => x.gen - y.gen || byDob(x, y));
+  $("#tree").innerHTML = `<ul>${roots.map(r => { const h = unit(r.id, seen); return h ? blank(r, h) : ""; }).join("")}</ul>`;
 }
 function renderGens() {
-  const gs = [...new Set(S.people.map(p => p.gen))].sort((a, b) => a - b);
+  const gs = S.people.length ? Array.from({ length: maxGen() }, (_, i) => i + 1) : [];
   const h = gs.map(g => { const ps = S.people.filter(p => p.gen === g), l = ps.filter(p => p.late).length; return `<div class="gen"><b>Gen ${g}</b><span>Members <i>${ps.length}</i> · Late <i>${l}</i></span></div>`; }).join("");
   $("#gens").innerHTML = h; $("#genCol").innerHTML = h;
 }
@@ -161,6 +171,7 @@ async function openForm(pre) {
   const others = S.people.filter(p => p.id !== S.edit);
   opts($("#fF"), others.filter(p => p.sex === "M"), v.f, "Not in the tree"); opts($("#fM"), others.filter(p => p.sex === "F"), v.m, "Not in the tree");
   opts($("#fS"), others.filter(p => !A(p.s) || p.s === S.edit), v.s, "None / not in the tree");
+  $("#fGen").innerHTML = Array.from({ length: Math.max(12, maxGen() + 2) }, (_, i) => `<option value="${i + 1}">Gen ${i + 1}</option>`).join(""); $("#fGen").value = e ? e.gen : v.gen || maxGen();
   S.phFor = "form"; S.ph = e ? (await loadPhotos(e.id)).slice(0, 3) : []; renderPh();
   S.delArm = false; const del = $("#fDel"); del.hidden = !(e && isAdmin()); del.textContent = "Delete this member";
   $("#fErr").textContent = ""; verify(); $("#formM").classList.add("open"); $("#fName").focus();
@@ -169,25 +180,37 @@ function formVals() {
   const d = { name: $("#fName").value.trim(), sex: $("#fSex").value, f: $("#fF").value, m: $("#fM").value, s: $("#fS").value, dob: $("#fDob").value, bg: $("#fBg").value, tel: $("#fTel").value.trim(), late: $("#fLate").checked };
   d.fn = d.f ? "" : $("#fFn").value.trim(); d.mn = d.m ? "" : $("#fMn").value.trim();
   d.linked = !!(d.f || d.m || d.s);
-  d.gen = d.f ? P(d.f).gen + 1 : d.m ? P(d.m).gen + 1 : d.s ? P(d.s).gen : S.edit ? P(S.edit).gen : isAdmin() ? 1 : 0;
+  d.gen = d.f ? P(d.f).gen + 1 : d.m ? P(d.m).gen + 1 : d.s ? P(d.s).gen : +$("#fGen").value || 1;
   return d;
 }
 function verify() {
   const d = formVals(), sibs = sibsOf(d.f, d.m, S.edit); $("#fFnL").hidden = !!d.f; $("#fMnL").hidden = !!d.m;
-  const place = d.gen ? "Gen " + d.gen + (!d.linked && !S.edit ? " (start of the tree)" : "") : "Pick a parent or spouse";
+  const g = $("#fGen"); g.disabled = d.linked; if (d.linked) g.value = d.gen;
+  $("#fGenH").textContent = d.linked ? "Set automatically from the linked father, mother or spouse." : "No relative linked, so choose the generation. Earlier generations show as blank boxes until someone fills them.";
+  const place = "Gen " + d.gen + (d.linked ? "" : " (not linked to anyone yet)");
   $("#verify").innerHTML = [["Placed in", place], ["Father", pn(d.f, d.fn)], ["Mother", pn(d.m, d.mn)], ["Spouse", d.s ? nm(d.s) : "None"], ["Siblings", sibs.length ? sibs.map(s => s.name).join(", ") : "None found"], ["Photos", ph3().filter(Boolean).length + " of 3"], ["Status", d.late ? "Late member" : "Living"]]
     .map(r => `<div class="row"><span>${r[0]}</span><span>${esc(r[1])}</span></div>`).join("");
+}
+function cascade(batch, id, gen, spouseId) {
+  const done = { [id]: gen }, q = [[id, gen, spouseId]];
+  while (q.length) {
+    const [x, g, sx] = q.shift(), sp = A(sx);
+    if (sp && done[sp.id] === undefined && !A(sp.f) && !A(sp.m)) { done[sp.id] = g; if (sp.gen !== g) batch.update(doc(db, "members", sp.id), { gen: g }); }
+    S.people.filter(k => k.f === x || k.m === x || (sp && (k.f === sp.id || k.m === sp.id))).forEach(k => {
+      if (done[k.id] !== undefined) return; done[k.id] = g + 1;
+      if (k.gen !== g + 1) batch.update(doc(db, "members", k.id), { gen: g + 1 }); q.push([k.id, g + 1, k.s]);
+    });
+  }
 }
 function linkSpouse(batch, id, s) { const sp = P(s); if (sp && !A(sp.s)) batch.update(doc(db, "members", s), { s: id }); }
 async function submitForm(ev) {
   ev.preventDefault(); const d = formVals();
   if (!d.name) { $("#fErr").textContent = "Enter the full name."; return; }
-  if (!d.gen) { $("#fErr").textContent = "Link this person to a father, mother or spouse already in the tree."; return; }
   const btn = $("#fSave"); btn.disabled = true;
   try {
     const data = pick(d), ph = ph3(), thumb = await makeThumb(ph), has = ph.some(Boolean);
     if (S.edit) {
-      const b = writeBatch(db); b.update(doc(db, "members", S.edit), { ...data, thumb }); b.set(doc(db, "photos", S.edit), { ph }); linkSpouse(b, S.edit, data.s); await b.commit();
+      const b = writeBatch(db); b.update(doc(db, "members", S.edit), { ...data, thumb }); b.set(doc(db, "photos", S.edit), { ph }); linkSpouse(b, S.edit, data.s); cascade(b, S.edit, data.gen, data.s); await b.commit();
       S.cache[S.edit] = ph; toast("Changes saved.");
     } else if (isAdmin()) {
       const ref = doc(collection(db, "members")), b = writeBatch(db);
@@ -235,8 +258,8 @@ const ACT = {
   logout: () => signOut(auth),
   sel: t => { S.sel = t.dataset.id; render(); },
   closeProf: () => { S.sel = null; render(); },
-  tog: t => { const id = t.dataset.id; S.open[id] = !S.open[id]; renderTree(); },
-  expand: () => { S.people.forEach(p => S.open[p.id] = 1); renderTree(); },
+  tog: t => { const id = t.dataset.id; S.open[id] = id.startsWith("ph:") ? S.open[id] === false : !S.open[id]; renderTree(); },
+  expand: () => { S.open = {}; S.people.forEach(p => S.open[p.id] = 1); renderTree(); },
   collapse: () => { S.open = {}; renderTree(); },
   add: () => openForm(),
   addChild: t => { const p = P(t.dataset.id); openForm(p.sex === "M" ? { f: p.id, m: p.s } : { m: p.id, f: p.s }); },

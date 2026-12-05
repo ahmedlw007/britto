@@ -106,6 +106,7 @@ main{display:flex;gap:16px;align-items:flex-start}
 .p.on{border-color:var(--ac);background:var(--acbg)}
 .p.late{background:var(--ash);border-color:var(--ash);color:var(--ashink)}.p.late span{color:var(--ashink)}.p.late .th{filter:grayscale(1)}
 .p.late.on{border-color:var(--ac)}
+.p.blank{border-style:dashed;background:none;color:var(--mut)}
 .tg{position:relative;margin-top:8px;min-height:30px;padding:0 10px;border:1.5px solid var(--bd);border-radius:999px;background:var(--bg);font-size:11.5px;font-weight:600;color:var(--ac2)}
 #genCol{display:none}
 @media (min-width:761px){
@@ -201,6 +202,7 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 <label class="fl">Mother<select id="fM"></select></label>
 <label class="fl" id="fMnL">Mother's name (record only, not shown in the tree)<input id="fMn" placeholder="Optional"></label>
 <label class="fl">Spouse<select id="fS"></select></label>
+<label class="fl">Generation<select id="fGen"></select><span class="mut" id="fGenH" style="font-weight:400;font-size:12px"></span></label>
 <div class="two">
 <label class="fl">Blood group<select id="fBg"><option value="">Unknown</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select></label>
 <label class="fl">Contact no.<input id="fTel" type="tel" placeholder="01XXX XXXXXX"></label>
