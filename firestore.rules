@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function hasUser() {
+      return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function approved() { return hasUser() && userDoc().role in ['member', 'admin']; }
+    function admin() { return hasUser() && userDoc().role == 'admin'; }
+
+    match /config/{doc} {
+      allow read, write: if admin();
+    }
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || admin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['phone', 'name', 'role', 'code', 'createdAt'])
+        && request.resource.data.role == 'pending'
+        && request.resource.data.code ==
+           get(/databases/$(database)/documents/config/app).data.inviteCode;
+      allow update, delete: if admin();
+    }
+    match /members/{id} {
+      allow read: if approved();
+      allow create, delete: if admin();
+      allow update: if admin()
+        || (approved() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['thumb']));
+    }
+    match /photos/{id} {
+      allow read, create, update: if approved();
+      allow delete: if admin();
+    }
+    match /submissions/{id} {
+      allow create: if approved() && request.resource.data.by == request.auth.uid;
+      allow read: if admin() || (approved() && resource.data.by == request.auth.uid);
+      allow update, delete: if admin();
+    }
+  }
+}

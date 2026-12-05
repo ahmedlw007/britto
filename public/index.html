@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>বৃত্ত</title>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F2F5F7;--card:#fff;--ink:#1B2A33;--mut:#566772;--line:#93A6B4;--bd:#C5D3DE;--soft:#E1E9EF;--ac:#3F6E8F;--ac2:#176F4A;--on:#fff;--acbg:#D5E2EC;--warn:#9A3412;--warnbg:#FFEDD5;--ash:#D5D9DE;--ashink:#3F4852}
+@media (prefers-color-scheme:dark){:root{--bg:#10181D;--card:#18232A;--ink:#E6EDF2;--mut:#9FB0BC;--line:#566772;--bd:#33434E;--soft:#25323B;--ac:#8DB8D6;--ac2:#6FCF9F;--on:#0C1A22;--acbg:#1F3646;--warn:#FDBA74;--warnbg:#43260F;--ash:#3A4149;--ashink:#C5CBD3}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3,p{margin:0}
+.btn{min-height:44px;padding:0 16px;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);font-weight:600}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.card{background:var(--card);border-radius:14px;padding:20px}
+.mut{color:var(--mut)}
+.brand{color:var(--ac);font-family:"Hind Siliguri",Inter,sans-serif;font-weight:600;font-size:32px;line-height:1.2}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+#login .card{width:100%;max-width:380px;display:flex;flex-direction:column;gap:14px}
+.af{display:flex;flex-direction:column;gap:14px}
+.fl{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500}
+.fl input,.fl select{height:44px;padding:0 12px;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);font-weight:400;width:100%}
+.demo{font-size:12.5px;border-top:1px solid var(--soft);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.demo button{min-height:44px;text-align:left;border:1.5px dashed var(--line);border-radius:10px;background:none;padding:6px 12px}
+.err{color:var(--warn);font-size:13px;min-height:18px}
+</style>
+<section id="login">
+<div class="card">
+<div><div class="brand">বৃত্ত</div><p class="mut">Family tree</p></div>
+<div id="loadBox" class="mut">Loading…</div>
+<form id="loginForm" class="af" hidden>
+<label class="fl">Mobile number<input id="lu" type="tel" inputmode="numeric" autocomplete="username" placeholder="01XXXXXXXXX" required></label>
+<label class="fl">Password<input id="lp" type="password" autocomplete="current-password" required></label>
+<div class="err" id="lerr" role="alert"></div>
+<button class="btn pri" type="submit">Sign in</button>
+<button class="btn" type="button" data-act="showReg">New here? Register</button>
+<p class="mut" style="font-size:12.5px">Forgot your password? Ask an admin to reset it.</p>
+</form>
+<form id="regForm" class="af" hidden>
+<label class="fl">Your full name<input id="rn" autocomplete="name" required></label>
+<label class="fl">Mobile number<input id="ru" type="tel" inputmode="numeric" autocomplete="username" placeholder="01XXXXXXXXX" required></label>
+<label class="fl">Choose a password (8 or more characters)<input id="rp" type="password" autocomplete="new-password" minlength="8" required></label>
+<label class="fl">Family invite code<input id="rc" autocomplete="off" required></label>
+<div class="err" id="rerr" role="alert"></div>
+<button class="btn pri" type="submit">Register</button>
+<button class="btn" type="button" data-act="showLogin">Back to sign in</button>
+</form>
+<div id="pendBox" class="af" hidden>
+<p>Your account is waiting for an admin to approve it. This page opens the tree by itself once you are approved.</p>
+<button class="btn" data-act="logout">Log out</button>
+</div>
+</div>
+</section>
+
+<div id="app" hidden>
+<style>
+#app{max-width:1400px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.hbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.who{font-size:12.5px}
+#note{font-size:13px;color:var(--warn);background:var(--warnbg);border-radius:10px;padding:8px 12px}
+</style>
+<header>
+<div><h1 class="brand">বৃত্ত</h1><p class="mut who" id="who"></p></div>
+<div class="hbtns">
+<button class="btn pri" data-act="add">Add member</button>
+<button class="btn" data-act="appr" id="apprBtn" hidden>Admin</button>
+<button class="btn" data-act="logout">Log out</button>
+</div>
+</header>
+<div id="note" hidden></div>
+
+<style>
+#gens{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.gen{background:var(--card);border-radius:12px;padding:12px 14px}
+.gen small{color:var(--ac);font-weight:600;font-size:12px}
+.gen b{display:block;font-size:15px;margin:2px 0 6px}
+.gen span{font-size:12.5px;color:var(--mut);margin-right:10px}
+.gen span i{font-style:normal;font-weight:600;color:var(--ink)}
+</style>
+<div id="gens" aria-label="Members per generation"></div>
+<p class="mut" style="font-size:12.5px">Members is the total for the generation, including late members.</p>
+
+<style>
+main{display:flex;gap:16px;align-items:flex-start}
+#treeCard{flex:1;min-width:0;overflow-x:auto}
+.tbar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tbar .btn{min-height:44px;font-size:13px}
+.t ul{margin:0;padding:0}
+.t li{list-style:none;position:relative;display:flex;flex-direction:column}
+.u{display:flex;gap:4px}
+.p{width:124px;min-height:50px;padding:6px 8px;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);text-align:left;display:flex;align-items:center;gap:6px}
+.p .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.p b{font-size:12.5px;font-weight:600}.p span{font-size:11px;color:var(--mut)}
+.th{width:30px;height:30px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.p.on{border-color:var(--ac);background:var(--acbg)}
+.p.late{background:var(--ash);border-color:var(--ash);color:var(--ashink)}.p.late span{color:var(--ashink)}.p.late .th{filter:grayscale(1)}
+.p.late.on{border-color:var(--ac)}
+.tg{position:relative;margin-top:8px;min-height:30px;padding:0 10px;border:1.5px solid var(--bd);border-radius:999px;background:var(--bg);font-size:11.5px;font-weight:600;color:var(--ac2)}
+#genCol{display:none}
+@media (min-width:761px){
+#gens{display:none}
+.tw{display:flex;gap:20px;min-width:max-content}
+.t{flex:1}
+#genCol{display:block;width:120px;flex-shrink:0}
+#genCol .gen{height:50px;margin-bottom:82px;padding:0;background:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}
+#genCol .gen b{margin:0 0 2px}#genCol .gen span{font-size:12px;margin:0}
+.p{height:50px}
+.p .tx{overflow:hidden}.p .tx b,.p .tx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t>ul{display:flex;justify-content:center;min-width:max-content}
+.t ul ul{display:flex;justify-content:center;position:relative;padding-top:22px}
+.t li{align-items:center}
+.t ul ul>li{padding:22px 6px 0}
+.t ul ul>li::before,.t ul ul>li::after{content:"";position:absolute;top:0;right:50%;width:50%;height:22px;border-top:1.5px solid var(--line)}
+.t ul ul>li::after{right:auto;left:50%;border-left:1.5px solid var(--line)}
+.t ul ul>li:first-child::before,.t ul ul>li:last-child::after{border:0}
+.t ul ul>li:last-child::before{border-right:1.5px solid var(--line)}
+.t ul ul>li:only-child::before{display:none}
+.t ul ul>li:only-child::after{border-top:0;border-left:1.5px solid var(--line)}
+.t ul ul::before{content:"";position:absolute;top:0;left:50%;height:22px;border-left:1.5px solid var(--line)}
+.tg::before{content:"";position:absolute;left:50%;top:-10px;height:9px;border-left:1.5px solid var(--line)}
+}
+@media (max-width:760px){
+#app{padding:14px}
+.t ul ul{margin:10px 0 0 12px;padding-left:12px;border-left:1.5px solid var(--line)}
+.t ul ul>li{padding-top:10px}.t ul ul>li:first-child{padding-top:0}
+.p{flex:1;width:auto;min-width:0}
+.tg{align-self:flex-start;min-height:36px}
+}
+</style>
+<main>
+<div class="card" id="treeCard">
+<div class="tbar"><button class="btn" data-act="expand">Expand all</button><button class="btn" data-act="collapse">Collapse all</button></div>
+<div class="tw"><div id="genCol" aria-label="Members per generation"></div><div class="t" id="tree"></div></div>
+</div>
+
+<style>
+#prof{flex:0 0 330px;position:sticky;top:16px;display:flex;flex-direction:column;gap:12px}
+.hd{font-size:12px;font-weight:600;color:var(--mut);margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.c{flex:1 1 140px;min-height:52px;padding:6px 12px;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.c span{font-size:11px;color:var(--mut)}.c b{font-size:13px;font-weight:600}
+div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
+.me{border:1.5px solid var(--ac);display:flex;flex-direction:column;gap:10px}
+.av{width:56px;height:56px;border-radius:50%;background:var(--acbg);color:var(--ac);font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.av img,.ph img{width:100%;height:100%;object-fit:cover}
+.stg{display:flex;gap:10px;flex-wrap:wrap}
+.stg figure{margin:0;font-size:11px;color:var(--mut);text-align:center}
+.ph{width:72px;height:72px;border-radius:12px;background:var(--bg);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mut);flex-shrink:0}
+.slot{display:flex;gap:12px;align-items:center;border-top:1px solid var(--soft);padding:12px 0}
+.slot div:last-child{display:flex;flex-direction:column;gap:6px;min-width:0}
+.slot input{max-width:100%;min-height:44px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--soft);font-size:13px}
+.row span:first-child{color:var(--mut)}.row span:last-child{font-weight:500;text-align:right}
+.tag{font-size:11px;font-weight:600;color:var(--warn);background:var(--warnbg);border-radius:6px;padding:2px 6px}
+#profClose{display:none}
+@media (max-width:760px){
+#prof{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:14px;display:none}
+#prof.open{display:flex}
+#profClose{display:block}
+}
+</style>
+<aside id="prof" aria-label="Member profile"></aside>
+</main>
+
+</div>
+
+<style>
+.modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.5);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:14px}
+.modal.open{display:flex}
+.sheet{background:var(--card);border-radius:14px;padding:20px;width:100%;max-width:500px;display:flex;flex-direction:column;gap:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:13px;font-weight:500}
+.chk input{width:20px;height:20px}
+#verify{background:var(--bg);border-radius:10px;padding:4px 12px}
+#verify .row:first-child{border-top:0}
+.pend{border:1.5px solid var(--soft);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tabs .btn{padding:0 6px;font-size:13px}.tabs .btn.on{border-color:var(--ac);background:var(--acbg)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts .btn{flex:1 1 120px;font-size:13px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:13px;max-width:90vw}
+</style>
+<div class="modal" id="formM"><form class="sheet" id="mForm">
+<h2 id="fTitle" style="font-size:19px">Add a family member</h2>
+<label class="fl">Full name<input id="fName" required></label>
+<div class="two">
+<label class="fl">Gender<select id="fSex"><option value="M">Male</option><option value="F">Female</option></select></label>
+<label class="fl">Date of birth<input id="fDob" type="date"></label>
+</div>
+<label class="fl">Father<select id="fF"></select></label>
+<label class="fl" id="fFnL">Father's name (record only, not shown in the tree)<input id="fFn" placeholder="Optional"></label>
+<label class="fl">Mother<select id="fM"></select></label>
+<label class="fl" id="fMnL">Mother's name (record only, not shown in the tree)<input id="fMn" placeholder="Optional"></label>
+<label class="fl">Spouse<select id="fS"></select></label>
+<div class="two">
+<label class="fl">Blood group<select id="fBg"><option value="">Unknown</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select></label>
+<label class="fl">Contact no.<input id="fTel" type="tel" placeholder="01XXX XXXXXX"></label>
+</div>
+<label class="chk"><input id="fLate" type="checkbox">Late member (deceased)</label>
+<div><div class="hd">Photos (optional, up to three life stages)</div><div id="fPhSlots"></div></div>
+<div><div class="hd">Check before saving</div><div id="verify"></div></div>
+<div class="err" id="fErr" role="alert"></div>
+<div class="two"><button class="btn" type="button" data-act="closeForm">Cancel</button><button class="btn pri" type="submit" id="fSave">Submit</button></div>
+<button class="btn" type="button" id="fDel" data-act="delMember" hidden>Delete this member</button>
+</form></div>
+
+<div class="modal" id="apprM"><div class="sheet">
+<h2 style="font-size:19px">Admin</h2>
+<div class="tabs"><button class="btn" data-act="tab" data-t="subs">New members</button><button class="btn" data-act="tab" data-t="users">Accounts</button><button class="btn" data-act="tab" data-t="code">Invite code</button></div>
+<div id="apprList" style="display:flex;flex-direction:column;gap:10px"></div>
+<button class="btn" data-act="closeAppr">Close</button>
+</div></div>
+<div class="modal" id="phM"><div class="sheet">
+<h2 style="font-size:19px" id="phTitle">Photos</h2>
+<p class="mut" style="font-size:13px">Up to three photos, one per life stage. The latest stage that has a photo is shown in the tree and on the profile.</p>
+<div id="phSlots"></div>
+<div class="two"><button class="btn" data-act="closePh">Cancel</button><button class="btn pri" data-act="savePh">Save photos</button></div>
+</div></div>
+<div id="toast" hidden role="status"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
