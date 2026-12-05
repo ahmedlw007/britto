@@ -18,7 +18,7 @@ const FIELDS = ["name", "nick", "sex", "gen", "f", "m", "s", "fn", "mn", "dob", 
 const STG = ["Childhood", "Youth", "Recent"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const S = { updates: [], updMine: [], updPend: [], sbGen: 0, people: [], subs: [], pendUsers: [], users: [], user: null, sel: null, open: {}, edit: null, ph: [], phId: null, phFor: "modal", tab: "subs", cache: {}, unsub: [], unsubMe: null, registering: false, first: true, tempPw: {}, delArm: false };
+const S = { updates: [], updMine: [], updPend: [], people: [], subs: [], pendUsers: [], users: [], user: null, sel: null, open: {}, edit: null, ph: [], phId: null, phFor: "modal", tab: "subs", cache: {}, unsub: [], unsubMe: null, registering: false, first: true, tempPw: {}, delArm: false };
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -163,7 +163,7 @@ addEventListener("resize", () => requestAnimationFrame(alignGens));
 if (document.fonts) document.fonts.ready.then(() => alignGens());
 function renderGens() {
   const gs = S.people.length ? Array.from({ length: maxGen() }, (_, i) => i + 1) : [];
-  const h = gs.map(g => { const ps = S.people.filter(p => p.gen === g && !outside(p)), l = ps.filter(p => p.late).length; return `<div class="gen" data-g="${g}"><b>${genName(g)}</b><span>Members <i>${ps.length}</i> · Late <i>${l}</i></span></div>`; }).join("");
+  const h = gs.map(g => { const ps = S.people.filter(p => p.gen === g && !outside(p)), l = ps.filter(p => p.late).length; return `<button class="gen" data-act="genPop" data-g="${g}" aria-label="Show members of ${genName(g)}"><b>${genName(g)}</b><span>Members <i>${ps.length}</i> · Late <i>${l}</i></span></button>`; }).join("");
   $("#gens").innerHTML = h; $("#genCol").innerHTML = h;
 }
 const chip = (role, id) => A(id) ? `<button class="c" data-act="sel" data-id="${id}"><span>${role}</span><b>${esc(A(id).name)}${A(id).late ? " (late)" : ""}</b></button>` : `<div class="c"><span>${role}</span><b>Not added yet</b></div>`;
@@ -226,8 +226,8 @@ function renderSide() {
   const a = $("#sbAdmin"); a.hidden = !isAdmin(); a.textContent = "Admin actions (" + adminCount() + ")";
   const gs = S.people.length ? Array.from({ length: maxGen() }, (_, i) => i + 1).filter(g => S.people.some(p => p.gen === g)) : [];
   $("#sbGens").innerHTML = gs.map(g => {
-    const all = S.people.filter(p => p.gen === g).sort((x, y) => outside(x) - outside(y) || byDob(x, y)), born = all.filter(p => !outside(p)), o = S.sbGen === g;
-    return `<div class="sbg"><button class="sbgh" data-act="sbGen" data-g="${g}" aria-expanded="${o}"><span><b>${genName(g)}</b><small>Members ${born.length} · Late ${born.filter(p => p.late).length}</small></span><span aria-hidden="true">${arrow(o)}</span></button>${o ? `<div class="sbgrid t">${all.map(p => pill(p)).join("")}</div>` : ""}</div>`;
+    const born = S.people.filter(p => p.gen === g && !outside(p));
+    return `<div class="sbg"><button class="sbgh" data-act="genPop" data-g="${g}"><span><b>${genName(g)}</b><small>Members ${born.length} · Late ${born.filter(p => p.late).length}</small></span><span aria-hidden="true">›</span></button></div>`;
   }).join("");
 }
 function menu(open) { $("#sb").classList.toggle("open", open); $("#sbOv").classList.toggle("open", open); $("#menuBtn").setAttribute("aria-expanded", open); }
@@ -250,6 +250,16 @@ const updCard = (x, extra) => `<div class="upd"><div class="h"><b>${esc(x.byName
 function pendUpdHtml() {
   return S.updPend.length ? S.updPend.map(x => updCard(x, `<div class="two"><button class="btn" data-act="rejectUpd" data-id="${x.id}">Reject</button><button class="btn pri" data-act="approveUpd" data-id="${x.id}">Approve</button></div>`)).join("") : `<p class="mut">No updates are waiting for approval.</p>`;
 }
+function openGen(g) {
+  const list = S.people.filter(p => p.gen === g && !outside(p)).sort(byDob), n = list.length;
+  const cols = mobile() ? 2 : Math.min(6, Math.max(2, Math.ceil(Math.sqrt(n))));
+  $("#genT").textContent = genName(g); $("#genC").textContent = "Members " + n + " · Late " + list.filter(p => p.late).length;
+  const gr = $("#genGrid"); gr.style.setProperty("--gc", cols);
+  gr.innerHTML = list.map(p => pill(p, relOf(p))).join("") || `<p class="mut">No one has been added to this generation yet.</p>`;
+  $("#genSheet").style.maxWidth = mobile() ? "" : Math.max(500, cols * 132 + 40) + "px";
+  $("#genM").classList.add("open");
+}
+const sender = x => { const m = x.byPhone ? S.people.find(p => p.tel && normPhone(p.tel) === x.byPhone) : null; return { name: m ? shown(m) : (x.byName || "Family member"), img: m && m.thumb }; };
 function ask(title, body, label, fn) { $("#confT").textContent = title; $("#confB").textContent = body; $("#confYes").textContent = label; S.confFn = fn; $("#confDlg").classList.add("open"); $("#confYes").focus(); }
 
 /* ---------- pinned updates ---------- */
@@ -261,7 +271,7 @@ function renderPins() {
   box.hidden = !list.length; document.querySelector(".tbar").classList.toggle("nopin", !list.length);
   if (!list.length) return;
   const x = list[0], c = $("#pinCnt"), more = $("#pinMore");
-  $("#pinBy").textContent = "Pinned · " + (x.byName || "Family member"); $("#pinText").textContent = x.text;
+  const who = sender(x); $("#pinBy").innerHTML = `<span class="pa">${who.img ? `<img src="${esc(who.img)}" alt="">` : esc(initials(who.name))}</span><b>${esc(who.name)}</b>`; $("#pinText").textContent = x.text;
   c.hidden = list.length < 2; c.textContent = String(list.length);
   box.setAttribute("aria-label", list.length > 1 ? list.length + " pinned updates. Open to read them all." : "Pinned update. Open to read it.");
   requestAnimationFrame(() => { const t = $("#pinText"); more.hidden = !(t.scrollHeight > t.clientHeight + 1 || list.length > 1); more.textContent = list.length > 1 && !(t.scrollHeight > t.clientHeight + 1) ? "See all" : "See more"; });
@@ -387,7 +397,8 @@ const ACT = {
   logout: () => { menu(false); signOut(auth); },
   menu: () => menu(!$("#sb").classList.contains("open")),
   closeMenu: () => menu(false),
-  sbGen: t => { const g = +t.dataset.g; S.sbGen = S.sbGen === g ? 0 : g; renderSide(); },
+  genPop: t => openGen(+t.dataset.g),
+  closeGen: () => $("#genM").classList.remove("open"),
   updates: () => openUpdates(false),
   compose: () => openUpdates(true),
   closeUpd: () => $("#updM").classList.remove("open"),
@@ -453,13 +464,14 @@ const ACT = {
 };
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act]"); if (!t || !ACT[t.dataset.act]) return;
-  if (t.closest("#sb") && !["sbGen", "menu", "closeMenu"].includes(t.dataset.act)) menu(false);
+  if (t.closest("#sb") && !["menu", "closeMenu"].includes(t.dataset.act)) menu(false);
+  if (t.closest("#genM") && t.dataset.act === "sel") $("#genM").classList.remove("open");
   ACT[t.dataset.act](t);
 });
 $("#updForm").addEventListener("submit", async e => {
   e.preventDefault(); const v = $("#updText").value.trim(), er = $("#updErr"); er.textContent = "";
   if (!v) { er.textContent = "Write a message first."; return; }
-  try { await addDoc(collection(db, "updates"), { text: v.slice(0, 500), by: S.user.uid, byName: S.user.name || S.user.phone, status: isAdmin() ? "ok" : "pending", createdAt: serverTimestamp() }); $("#updText").value = ""; toast(isAdmin() ? "Update published." : "Update sent to an admin for approval."); } catch (err) { fail(err); }
+  try { await addDoc(collection(db, "updates"), { text: v.slice(0, 500), by: S.user.uid, byName: S.user.name || S.user.phone, byPhone: S.user.phone, status: isAdmin() ? "ok" : "pending", createdAt: serverTimestamp() }); $("#updText").value = ""; toast(isAdmin() ? "Update published." : "Update sent to an admin for approval."); } catch (err) { fail(err); }
 });
 document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.slot !== undefined && t.files && t.files[0]) readPhoto(t.files[0], +t.dataset.slot); });
 $("#mForm").addEventListener("submit", submitForm);
