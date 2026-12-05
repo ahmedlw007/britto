@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>বৃত্ত</title>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F2F5F7;--card:#fff;--ink:#1B2A33;--mut:#566772;--line:#93A6B4;--bd:#C5D3DE;--soft:#E1E9EF;--ac:#3F6E8F;--ac2:#176F4A;--on:#fff;--acbg:#D5E2EC;--warn:#9A3412;--warnbg:#FFEDD5;--ash:#D5D9DE;--ashink:#3F4852}
-@media (prefers-color-scheme:dark){:root{--bg:#10181D;--card:#18232A;--ink:#E6EDF2;--mut:#9FB0BC;--line:#566772;--bd:#33434E;--soft:#25323B;--ac:#8DB8D6;--ac2:#6FCF9F;--on:#0C1A22;--acbg:#1F3646;--warn:#FDBA74;--warnbg:#43260F;--ash:#3A4149;--ashink:#C5CBD3}}
+:root{--bg:#F2F5F7;--card:#fff;--ink:#1B2A33;--mut:#566772;--line:#93A6B4;--bd:#C5D3DE;--soft:#E1E9EF;--ac:#3F6E8F;--ac2:#176F4A;--on:#fff;--acbg:#D5E2EC;--warn:#9A3412;--warnbg:#FFEDD5;--ash:#D5D9DE;--ashink:#3F4852;--kin:#D6EADD;--kinb:#BFDCCB;--wed:#EEDDE9;--wedb:#DFC3D6;--pfill:rgba(255,255,255,.65);--kinline:#1F4A34;--wedline:#46273E;--cpbg:#E3EBF1}
+@media (prefers-color-scheme:dark){:root{--bg:#10181D;--card:#18232A;--ink:#E6EDF2;--mut:#9FB0BC;--line:#566772;--bd:#33434E;--soft:#25323B;--ac:#8DB8D6;--ac2:#6FCF9F;--on:#0C1A22;--acbg:#1F3646;--warn:#FDBA74;--warnbg:#43260F;--ash:#3A4149;--ashink:#C5CBD3;--kin:#1F4A34;--kinb:#1F4A34;--wed:#46273E;--wedb:#46273E;--pfill:rgba(255,255,255,.12);--kinline:#2F7A52;--wedline:#8C4F7B;--cpbg:#22303A}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,"Hind Siliguri",system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 h1,h2,h3,p{margin:0}
@@ -94,7 +94,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .gen span i{font-style:normal;font-weight:600;color:var(--ink)}
 </style>
 <div id="gens" aria-label="Members per generation"></div>
-<p class="mut" id="genNote" style="font-size:12.5px">Members counts people born into the family (green border), including late members. Spouses who married in (blue border) are not counted.</p>
+<p class="mut" id="genNote" style="font-size:12.5px">Members counts people born into the family (green), including late members. Spouses who married in (plum) are not counted.</p>
 
 <style>
 main{display:flex;gap:16px;align-items:flex-start}
@@ -104,7 +104,7 @@ main{display:flex;gap:16px;align-items:flex-start}
 .t ul{margin:0;padding:0}
 .t li{list-style:none;position:relative;display:flex;flex-direction:column}
 .u{display:flex;gap:4px}
-.p{position:relative;width:104px;height:140px;padding:8px 6px;border:1.5px solid var(--bd);border-radius:12px;background:var(--card);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.p{position:relative;width:104px;padding:8px 6px;border:1.5px solid var(--bd);border-radius:12px;background:var(--card);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
 .p .pf{width:64px;height:64px;border-radius:10px;background:var(--acbg);color:var(--ac);font-weight:600;font-size:18px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
 .p .pf img{width:100%;height:100%;object-fit:cover}
 .p b{flex-shrink:0;width:100%;font-size:12.5px;line-height:16px;max-height:32px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
@@ -112,17 +112,20 @@ main{display:flex;gap:16px;align-items:flex-start}
 .p .lb{position:absolute;top:5px;right:5px;width:18px;height:18px;border-radius:50%;background:var(--ashink);font-size:10.5px;font-weight:700;line-height:18px;text-align:center}
 .p.on{background:var(--acbg);outline:2px solid var(--ink);outline-offset:2px}
 .p.late{background:var(--ash);border-color:var(--ash);color:var(--ashink)}.p.late span{color:var(--ashink)}.p.late .pf{background:var(--bg);color:var(--ashink)}.p.late .lb{color:var(--card)}.p.late .pf img{filter:grayscale(1)}
-.t .p.kin{border:2px solid var(--ac2)}.t .p.wed{border:2px solid var(--ac)}
-.lg{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}.lg i{width:14px;height:14px;border-radius:4px;border:2px solid}.lg i.kin{border-color:var(--ac2)}.lg i.wed{border-color:var(--ac)}
+.t .p.kin{background:var(--kin);border:2px solid var(--kinb)}.t .p.wed{background:var(--wed);border:2px solid var(--wedb)}
+.t .p.kin .pf,.t .p.wed .pf{background:var(--pfill);color:var(--ink)}
+.t .p.late{background:var(--ash)}.t .p.late.kin{border-color:var(--kinline)}.t .p.late.wed{border-color:var(--wedline)}.t .p.late .pf{background:var(--bg);color:var(--ashink)}
+.lg{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}.lg i{width:16px;height:16px;border-radius:4px;border:2px solid}.lg i.kin{background:var(--kin);border-color:var(--kinb)}.lg i.wed{background:var(--wed);border-color:var(--wedb)}
 .p.blank{border-style:dashed;background:none;color:var(--mut)}.p.blank .pf{background:none;border:1.5px dashed var(--bd)}
-.tg{position:relative;margin-top:8px;min-height:30px;padding:0 10px;border:1.5px solid var(--bd);border-radius:999px;background:var(--bg);font-size:11.5px;font-weight:600;color:var(--ac2)}
+.cp{display:flex;flex-direction:column;align-items:center}.cp.bx{background:var(--cpbg);border-radius:14px;padding:8px 8px 2px}
+.tg{min-height:30px;padding:0 10px;border:0;background:none;font-size:12px;font-weight:600;color:var(--ac2)}
 #genCol{display:none}
 @media (min-width:761px){
 #gens{display:none}
 .tw{display:flex;gap:20px;min-width:max-content}
 .t{flex:1}
-#genCol{display:block;width:120px;flex-shrink:0}
-#genCol .gen{height:140px;margin-bottom:82px;padding:0;background:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}
+#genCol{display:block;position:relative;width:120px;flex-shrink:0}
+#genCol .gen{position:absolute;left:0;right:0;margin:0;padding:0;background:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}
 #genCol .gen b{margin:0 0 2px}#genCol .gen span{font-size:12px;margin:0}
 .t>ul{display:flex;justify-content:center;min-width:max-content}
 .t ul ul{display:flex;justify-content:center;position:relative;padding-top:22px}
@@ -135,21 +138,20 @@ main{display:flex;gap:16px;align-items:flex-start}
 .t ul ul>li:only-child::before{display:none}
 .t ul ul>li:only-child::after{border-top:0;border-left:1.5px solid var(--line)}
 .t ul ul::before{content:"";position:absolute;top:0;left:50%;height:22px;border-left:1.5px solid var(--line)}
-.tg::before{content:"";position:absolute;left:50%;top:-10px;height:9px;border-left:1.5px solid var(--line)}
 }
 @media (max-width:760px){
 #app{padding:14px}
 .t ul ul{margin:10px 0 0 12px;padding-left:12px;border-left:1.5px solid var(--line)}
 .t ul ul>li{padding-top:10px}.t ul ul>li:first-child{padding-top:0}
-.p{width:100px;height:122px}
+.p{width:100px}
 .p:not(.blank) .yr{display:none}
 .t ul.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .t ul.g2>li,.t ul.g2>li:first-child{padding-top:0;min-width:0}
 .t ul.g2>li.wide{grid-column:1/-1}
-.t ul.g2>li:not(.wide)>.u{flex-direction:column}
+.t ul.g2>li:not(.wide)>.cp{align-self:stretch}.t ul.g2>li:not(.wide)>.cp>.u{flex-direction:column;width:100%}
 .t ul.g2>li:not(.wide) .p{width:100%}
 #gens,#genNote{display:none!important}
-.tg{align-self:flex-start;min-height:36px}
+.cp{align-self:flex-start}.tg{min-height:36px}
 }
 </style>
 <main>

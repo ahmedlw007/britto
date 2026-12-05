@@ -37,6 +37,10 @@ const sibsOf = (f, m, self) => S.people.filter(p => p.id !== self && ((f && p.f 
 const hasPar = p => !!(A(p.f) || A(p.m));
 const partners = p => { const r = []; if (A(p.s)) r.push(A(p.s)); S.people.forEach(k => { const o = k.f === p.id ? A(k.m) : k.m === p.id ? A(k.f) : null; if (o && !r.includes(o)) r.push(o); }); return r; };
 const outside = p => !hasPar(p) && partners(p).some(hasPar);
+const GEN_BN = ["প্রথম", "দ্বিতীয়", "তৃতীয়", "চতুর্থ", "পঞ্চম", "ষষ্ঠ", "সপ্তম", "অষ্টম", "নবম", "দশম", "একাদশ", "দ্বাদশ", "ত্রয়োদশ", "চতুর্দশ", "পঞ্চদশ", "ষোড়শ", "সপ্তদশ", "অষ্টাদশ", "ঊনবিংশ", "বিংশ"];
+const bnNum = n => String(n).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d]);
+const genName = g => (GEN_BN[g - 1] || bnNum(g) + "তম") + " প্রজন্ম";
+const arrow = o => o ? "▴" : "▾";
 const maxGen = () => S.people.length ? Math.max(...S.people.map(p => p.gen)) : 1;
 const normPhone = v => { let d = String(v).replace(/\D/g, ""); if (d.startsWith("880")) d = d.slice(2); return d; };
 const pick = o => { const r = {}; FIELDS.forEach(k => r[k] = o[k] === undefined ? "" : o[k]); r.late = !!o.late; r.gen = +o.gen || 1; return r; };
@@ -113,15 +117,15 @@ onAuthStateChanged(auth, user => {
 /* ---------- tree ---------- */
 const shown = p => p.nick || p.name;
 const initials = s => String(s).split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
-function pill(p) { return `<button class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}${p.late ? " (late)" : ""}">${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
+function pill(p) { return `<button data-gen="${p.gen}" class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}${p.late ? " (late)" : ""}">${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
 function unit(id, seen) {
   const a = A(id); if (!a || seen[id]) return ""; seen[id] = 1; const b = A(a.s) || partners(a).find(x => !seen[x.id] && outside(x)); if (b) seen[b.id] = 1; const k = kidsOf(a, b), o = !!S.open[id];
-  return `<li${o && k.length ? ' class="wide"' : ""}><div class="u">${pill(a)}${b ? pill(b) : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}">${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}</button>` + (o ? `<ul${k.length > 2 ? ' class="g2"' : ""}>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "") + `</li>`;
+  return `<li${o && k.length ? ' class="wide"' : ""}><div class="cp${b || k.length ? " bx" : ""}"><div class="u">${pill(a)}${b ? pill(b) : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}" aria-label="${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}">${k.length} ${k.length > 1 ? "children" : "child"} ${arrow(o)}</button></div>` + (o ? `<ul${k.length > 2 ? ' class="g2"' : ""}>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "</div>") + `</li>`;
 }
 function blank(root, html) {
   for (let k = root.gen - 1; k >= 1; k--) {
     const key = "ph:" + root.id + ":" + k, o = S.open[key] !== false;
-    html = `<li><div class="u"><div class="p blank"><span class="pf"></span><b>Not added yet</b><span class="yr">Gen ${k}</span></div></div><button class="tg" data-act="tog" data-id="${key}" aria-expanded="${o}">${o ? "Hide" : "Show"} next generation</button>${o ? `<ul>${html}</ul>` : ""}</li>`;
+    html = `<li><div class="cp bx"><div class="u"><div class="p blank" data-gen="${k}"><span class="pf"></span><b>Not added yet</b><span class="yr">${genName(k)}</span></div></div><button class="tg" data-act="tog" data-id="${key}" aria-expanded="${o}" aria-label="${o ? "Hide" : "Show"} next generation">Next generation ${arrow(o)}</button></div>${o ? `<ul>${html}</ul>` : ""}</li>`;
   }
   return html;
 }
@@ -130,10 +134,25 @@ function renderTree() {
   const seen = {};
   const roots = S.people.filter(p => !hasPar(p) && !outside(p)).sort((x, y) => x.gen - y.gen || byDob(x, y));
   $("#tree").innerHTML = `<ul>${roots.map(r => { const h = unit(r.id, seen); return h ? blank(r, h) : ""; }).join("")}</ul>`;
+  requestAnimationFrame(alignGens);
 }
+/* Desktop: line each generation label up with the first card of that generation. Labels of collapsed generations hide. */
+function alignGens() {
+  const col = $("#genCol"); if (!col || getComputedStyle(col).display === "none") return;
+  const base = col.getBoundingClientRect().top;
+  col.querySelectorAll(".gen").forEach(el => {
+    const cards = [...document.querySelectorAll(`#tree .p[data-gen="${el.dataset.g}"]`)];
+    if (cards.length) {
+      const r = cards.map(c => c.getBoundingClientRect()), top = Math.min(...r.map(x => x.top)) - base;
+      el.hidden = false; el.style.top = top + "px"; el.style.height = r[0].height + "px";
+    } else el.hidden = true;
+  });
+}
+addEventListener("resize", () => requestAnimationFrame(alignGens));
+if (document.fonts) document.fonts.ready.then(() => alignGens());
 function renderGens() {
   const gs = S.people.length ? Array.from({ length: maxGen() }, (_, i) => i + 1) : [];
-  const h = gs.map(g => { const ps = S.people.filter(p => p.gen === g && !outside(p)), l = ps.filter(p => p.late).length; return `<div class="gen"><b>Gen ${g}</b><span>Members <i>${ps.length}</i> · Late <i>${l}</i></span></div>`; }).join("");
+  const h = gs.map(g => { const ps = S.people.filter(p => p.gen === g && !outside(p)), l = ps.filter(p => p.late).length; return `<div class="gen" data-g="${g}"><b>${genName(g)}</b><span>Members <i>${ps.length}</i> · Late <i>${l}</i></span></div>`; }).join("");
   $("#gens").innerHTML = h; $("#genCol").innerHTML = h;
 }
 const chip = (role, id) => A(id) ? `<button class="c" data-act="sel" data-id="${id}"><span>${role}</span><b>${esc(A(id).name)}${A(id).late ? " (late)" : ""}</b></button>` : `<div class="c"><span>${role}</span><b>Not added yet</b></div>`;
@@ -145,7 +164,7 @@ function renderProf() {
   el.innerHTML = `<button class="btn" id="profClose" data-act="closeProf">Back to tree</button>
 <div><div class="hd">Parents</div><div class="chips">${pchip("Father", p.f, p.fn)}${pchip("Mother", p.m, p.mn)}</div></div>
 <div class="card me"><div style="display:flex;gap:12px;align-items:center"><div class="av">${face ? `<img src="${esc(face)}" alt="Photo of ${esc(p.name)}">` : esc(initials(shown(p)))}</div>
-<div><div style="font-size:11.5px;font-weight:600;color:var(--ac)">Gen ${p.gen}</div><h2 style="font-size:19px">${esc(p.name)} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
+<div><div style="font-size:11.5px;font-weight:600;color:var(--ac)">${genName(p.gen)}</div><h2 style="font-size:19px">${esc(p.name)} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
 <div><div class="row"><span>Nickname</span><span>${esc(p.nick || "Not added")}</span></div><div class="row"><span>Father</span><span>${esc(pn(p.f, p.fn))}</span></div><div class="row"><span>Mother</span><span>${esc(pn(p.m, p.mn))}</span></div>
 <div class="row"><span>Date of birth</span><span>${fmt(p.dob)}</span></div><div class="row"><span>Blood group</span><span>${esc(p.bg || "Unknown")}</span></div>
 <div class="row"><span>Contact no.</span><span>${esc(p.tel || "Not added")}</span></div></div>
@@ -175,7 +194,7 @@ function renderPh() {
 const ph3 = () => [0, 1, 2].map(i => S.ph[i] || "");
 
 /* ---------- member form ---------- */
-function opts(sel, list, val, none) { sel.innerHTML = `<option value="">${none}</option>` + list.map(p => `<option value="${p.id}">${esc(p.name)} (Gen ${p.gen})</option>`).join(""); sel.value = val || ""; }
+function opts(sel, list, val, none) { sel.innerHTML = `<option value="">${none}</option>` + list.map(p => `<option value="${p.id}">${esc(p.name)} (${genName(p.gen)})</option>`).join(""); sel.value = val || ""; }
 async function openForm(pre) {
   pre = pre || {}; const e = pre.edit ? P(pre.edit) : null; S.edit = e ? e.id : null; const v = e || pre;
   $("#fTitle").textContent = e ? "Edit member" : "Add a family member";
@@ -185,7 +204,7 @@ async function openForm(pre) {
   const others = S.people.filter(p => p.id !== S.edit);
   opts($("#fF"), others.filter(p => p.sex === "M"), v.f, "Not in the tree"); opts($("#fM"), others.filter(p => p.sex === "F"), v.m, "Not in the tree");
   opts($("#fS"), others.filter(p => !A(p.s) || p.s === S.edit), v.s, "None / not in the tree");
-  $("#fGen").innerHTML = Array.from({ length: Math.max(12, maxGen() + 2) }, (_, i) => `<option value="${i + 1}">Gen ${i + 1}</option>`).join(""); $("#fGen").value = e ? e.gen : v.gen || maxGen();
+  $("#fGen").innerHTML = Array.from({ length: Math.max(12, maxGen() + 2) }, (_, i) => `<option value="${i + 1}">${genName(i + 1)}</option>`).join(""); $("#fGen").value = e ? e.gen : v.gen || maxGen();
   S.phFor = "form"; S.ph = e ? (await loadPhotos(e.id)).slice(0, 3) : []; renderPh();
   S.delArm = false; const del = $("#fDel"); del.hidden = !(e && isAdmin()); del.textContent = "Delete this member";
   $("#fErr").textContent = ""; verify(); $("#formM").classList.add("open"); $("#fName").focus();
@@ -201,7 +220,7 @@ function verify() {
   const d = formVals(), sibs = sibsOf(d.f, d.m, S.edit); $("#fFnL").hidden = !!d.f; $("#fMnL").hidden = !!d.m;
   const g = $("#fGen"); g.disabled = d.linked; if (d.linked) g.value = d.gen;
   $("#fGenH").textContent = d.linked ? "Set automatically from the linked father, mother or spouse." : "No relative linked, so choose the generation. Earlier generations show as blank boxes until someone fills them.";
-  const place = "Gen " + d.gen + (d.linked ? "" : " (not linked to anyone yet)");
+  const place = genName(d.gen) + (d.linked ? "" : " (not linked to anyone yet)");
   $("#verify").innerHTML = [["Placed in", place], ["Nickname", d.nick || "None"], ["Father", pn(d.f, d.fn)], ["Mother", pn(d.m, d.mn)], ["Spouse", d.s ? nm(d.s) : "None"], ["Siblings", sibs.length ? sibs.map(s => s.name).join(", ") : "None found"], ["Photos", ph3().filter(Boolean).length + " of 3"], ["Status", d.late ? "Late member" : "Living"]]
     .map(r => `<div class="row"><span>${r[0]}</span><span>${esc(r[1])}</span></div>`).join("");
 }
@@ -245,7 +264,7 @@ async function renderAdmin() {
   const el = $("#apprList");
   if (S.tab === "subs") {
     el.innerHTML = S.subs.length ? S.subs.map(p => { const sibs = sibsOf(p.f, p.m, null); return `<div class="pend"><b>${esc(p.name)}${p.nick ? " (" + esc(p.nick) + ")" : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</b>
-<div class="mut" style="font-size:12.5px">Gen ${p.gen} · ${p.sex === "M" ? "Male" : "Female"} · Born ${fmt(p.dob)} · Blood ${esc(p.bg || "unknown")} · ${esc(p.tel || "no contact no.")}<br>
+<div class="mut" style="font-size:12.5px">${genName(p.gen)} · ${p.sex === "M" ? "Male" : "Female"} · Born ${fmt(p.dob)} · Blood ${esc(p.bg || "unknown")} · ${esc(p.tel || "no contact no.")}<br>
 Father: ${esc(pn(p.f, p.fn))} · Mother: ${esc(pn(p.m, p.mn))} · Spouse: ${p.s ? esc(nm(p.s)) : "None"} · Photos: ${(p.ph || []).filter(Boolean).length}<br>Siblings: ${sibs.length ? esc(sibs.map(s => s.name).join(", ")) : "None found"}<br>Submitted by ${esc(p.byName || "")}</div>
 <div class="two"><button class="btn" data-act="reject" data-id="${p.id}">Reject</button><button class="btn pri" data-act="approve" data-id="${p.id}">Approve</button></div></div>`; }).join("") : `<p class="mut">No new members are waiting for approval.</p>`;
   } else if (S.tab === "users") {
