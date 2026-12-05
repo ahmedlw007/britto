@@ -34,6 +34,9 @@ const latest = a => { a = a || []; return a[2] || a[1] || a[0] || ""; };
 const kidsOf = (a, b) => S.people.filter(p => [p.f, p.m].some(x => x && (x === a.id || (b && x === b.id)))).sort((x, y) => (x.dob || "9").localeCompare(y.dob || "9") || String(x.name).localeCompare(String(y.name)));
 const byDob = (x, y) => (x.dob || "9").localeCompare(y.dob || "9") || String(x.name).localeCompare(String(y.name));
 const sibsOf = (f, m, self) => S.people.filter(p => p.id !== self && ((f && p.f === f) || (m && p.m === m))).sort(byDob);
+const hasPar = p => !!(A(p.f) || A(p.m));
+const partners = p => { const r = []; if (A(p.s)) r.push(A(p.s)); S.people.forEach(k => { const o = k.f === p.id ? A(k.m) : k.m === p.id ? A(k.f) : null; if (o && !r.includes(o)) r.push(o); }); return r; };
+const outside = p => !hasPar(p) && partners(p).some(hasPar);
 const maxGen = () => S.people.length ? Math.max(...S.people.map(p => p.gen)) : 1;
 const normPhone = v => { let d = String(v).replace(/\D/g, ""); if (d.startsWith("880")) d = d.slice(2); return d; };
 const pick = o => { const r = {}; FIELDS.forEach(k => r[k] = o[k] === undefined ? "" : o[k]); r.late = !!o.late; r.gen = +o.gen || 1; return r; };
@@ -110,10 +113,10 @@ onAuthStateChanged(auth, user => {
 /* ---------- tree ---------- */
 const shown = p => p.nick || p.name;
 const initials = s => String(s).split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
-function pill(p) { return `<button class="p${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}${p.late ? " (late)" : ""}">${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
+function pill(p) { return `<button class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}${p.late ? " (late)" : ""}">${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
 function unit(id, seen) {
-  const a = A(id); if (!a || seen[id]) return ""; seen[id] = 1; const b = A(a.s); if (b) seen[b.id] = 1; const k = kidsOf(a, b), o = !!S.open[id];
-  return `<li><div class="u">${pill(a)}${b ? pill(b) : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}">${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}</button>` + (o ? `<ul>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "") + `</li>`;
+  const a = A(id); if (!a || seen[id]) return ""; seen[id] = 1; const b = A(a.s) || partners(a).find(x => !seen[x.id] && outside(x)); if (b) seen[b.id] = 1; const k = kidsOf(a, b), o = !!S.open[id];
+  return `<li${o && k.length ? ' class="wide"' : ""}><div class="u">${pill(a)}${b ? pill(b) : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}">${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}</button>` + (o ? `<ul${k.length > 2 ? ' class="g2"' : ""}>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "") + `</li>`;
 }
 function blank(root, html) {
   for (let k = root.gen - 1; k >= 1; k--) {
@@ -124,14 +127,13 @@ function blank(root, html) {
 }
 function renderTree() {
   if (!S.people.length) { $("#tree").innerHTML = `<p class="mut">The tree is empty. Use Add member to enter the first person, in whichever generation they belong to.</p>`; return; }
-  const seen = {}, hasPar = p => !!(A(p.f) || A(p.m));
-  const roots = S.people.filter(p => !hasPar(p) && !(A(p.s) && hasPar(A(p.s)))).sort((x, y) => x.gen - y.gen || byDob(x, y));
+  const seen = {};
+  const roots = S.people.filter(p => !hasPar(p) && !outside(p)).sort((x, y) => x.gen - y.gen || byDob(x, y));
   $("#tree").innerHTML = `<ul>${roots.map(r => { const h = unit(r.id, seen); return h ? blank(r, h) : ""; }).join("")}</ul>`;
 }
 function renderGens() {
   const gs = S.people.length ? Array.from({ length: maxGen() }, (_, i) => i + 1) : [];
-  const hasPar = p => !!(A(p.f) || A(p.m)), marriedIn = p => !hasPar(p) && !!A(p.s) && hasPar(A(p.s));
-  const h = gs.map(g => { const ps = S.people.filter(p => p.gen === g && !marriedIn(p)), l = ps.filter(p => p.late).length; return `<div class="gen"><b>Gen ${g}</b><span>Members <i>${ps.length}</i> · Late <i>${l}</i></span></div>`; }).join("");
+  const h = gs.map(g => { const ps = S.people.filter(p => p.gen === g && !outside(p)), l = ps.filter(p => p.late).length; return `<div class="gen"><b>Gen ${g}</b><span>Members <i>${ps.length}</i> · Late <i>${l}</i></span></div>`; }).join("");
   $("#gens").innerHTML = h; $("#genCol").innerHTML = h;
 }
 const chip = (role, id) => A(id) ? `<button class="c" data-act="sel" data-id="${id}"><span>${role}</span><b>${esc(A(id).name)}${A(id).late ? " (late)" : ""}</b></button>` : `<div class="c"><span>${role}</span><b>Not added yet</b></div>`;
