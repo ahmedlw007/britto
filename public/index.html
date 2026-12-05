@@ -6,8 +6,8 @@
 <title>বৃত্ত</title>
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F2F5F7;--card:#fff;--ink:#1B2A33;--mut:#566772;--line:#93A6B4;--bd:#C5D3DE;--soft:#E1E9EF;--ac:#3F6E8F;--ac2:#176F4A;--on:#fff;--acbg:#D5E2EC;--warn:#9A3412;--warnbg:#FFEDD5;--ash:#D5D9DE;--ashink:#3F4852;--kin:#D6EADD;--kinb:#BFDCCB;--wed:#EEDDE9;--wedb:#DFC3D6;--pfill:rgba(255,255,255,.65);--kinline:#1F4A34;--wedline:#46273E;--cpbg:#E3EBF1}
-@media (prefers-color-scheme:dark){:root{--bg:#10181D;--card:#18232A;--ink:#E6EDF2;--mut:#9FB0BC;--line:#566772;--bd:#33434E;--soft:#25323B;--ac:#8DB8D6;--ac2:#6FCF9F;--on:#0C1A22;--acbg:#1F3646;--warn:#FDBA74;--warnbg:#43260F;--ash:#3A4149;--ashink:#C5CBD3;--kin:#1F4A34;--kinb:#1F4A34;--wed:#46273E;--wedb:#46273E;--pfill:rgba(255,255,255,.12);--kinline:#2F7A52;--wedline:#8C4F7B;--cpbg:#22303A}}
+:root{--bg:#F2F5F7;--card:#fff;--ink:#1B2A33;--mut:#566772;--line:#93A6B4;--bd:#C5D3DE;--soft:#E1E9EF;--ac:#3F6E8F;--ac2:#176F4A;--on:#fff;--acbg:#D5E2EC;--warn:#9A3412;--warnbg:#FFEDD5;--ash:#D5D9DE;--ashink:#3F4852;--kin:#D6EADD;--kinb:#BFDCCB;--wed:#EEDDE9;--wedb:#DFC3D6;--pfill:rgba(255,255,255,.65);--kinline:#1F4A34;--wedline:#46273E;--cpbg:#E3EBF1;--glass:rgba(255,255,255,.55);--glassb:rgba(255,255,255,.7)}
+@media (prefers-color-scheme:dark){:root{--bg:#10181D;--card:#18232A;--ink:#E6EDF2;--mut:#9FB0BC;--line:#566772;--bd:#33434E;--soft:#25323B;--ac:#8DB8D6;--ac2:#6FCF9F;--on:#0C1A22;--acbg:#1F3646;--warn:#FDBA74;--warnbg:#43260F;--ash:#3A4149;--ashink:#C5CBD3;--kin:#1F4A34;--kinb:#1F4A34;--wed:#46273E;--wedb:#46273E;--pfill:rgba(255,255,255,.12);--kinline:#2F7A52;--wedline:#8C4F7B;--cpbg:#22303A;--glass:rgba(24,35,42,.55);--glassb:rgba(255,255,255,.08)}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,"Hind Siliguri",system-ui,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -70,7 +70,7 @@ h1,h2,h3,p{margin:0}
 
 <div id="app" hidden>
 <style>
-#app{max-width:1400px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+#app{margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .hbtns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .who{font-size:12.5px}
@@ -134,9 +134,22 @@ header{display:grid;grid-template-columns:44px 1fr 44px;align-items:center}
 
 <style>
 main{display:flex;gap:16px;align-items:flex-start}
-#treeCard{flex:1;min-width:0;overflow-x:auto}
+#treeCard{flex:1;min-width:0;overflow-x:auto;background:var(--glass);border:1px solid var(--glassb);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .tbar{display:flex;gap:8px 14px;margin-bottom:16px;flex-wrap:wrap;align-items:center}
 .tbar .btn{min-height:44px;font-size:13px}
+.zm{display:flex;gap:4px;margin-left:auto}.zm .btn{min-width:44px;padding:0 10px}
+.pin{flex:1 1 280px;min-width:0;position:relative;display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid var(--bd);background:var(--cpbg);min-height:44px;cursor:pointer}
+.pin svg{flex-shrink:0;margin-top:2px;color:var(--ac2)}
+.pin .pt{flex:1;min-width:0}.pin .pt b{display:block;font-size:11.5px;color:var(--mut);font-weight:600}
+.pin .pt p{font-size:13.5px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;white-space:pre-line}
+.pin .more{align-self:flex-end;font-size:12px;font-weight:600;color:var(--ac2);white-space:nowrap}
+.pin .cnt{position:absolute;top:-9px;right:-9px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--ac);color:var(--on);font-size:11.5px;font-weight:700;line-height:22px;text-align:center}
+@media (min-width:761px){
+.pin{align-items:center}.pin svg{margin-top:0}.pin .pt{display:flex;gap:8px;align-items:baseline}.pin .pt b{white-space:nowrap}
+.pin .pt p{-webkit-line-clamp:1;white-space:normal;flex:1;min-width:0}.pin .more{align-self:center}
+#treeCard{min-height:calc(100vh - 150px)}
+}
+@media (max-width:760px){.xc,.zm{display:none!important}.tbar{margin-bottom:12px}.tbar.nopin{display:none}}
 .t ul{margin:0;padding:0}
 .t li{list-style:none;position:relative;display:flex;flex-direction:column}
 .u{display:flex;gap:4px}
@@ -152,7 +165,6 @@ main{display:flex;gap:16px;align-items:flex-start}
 .t .p.kin{background:var(--kin);border:2px solid var(--kinb)}.t .p.wed{background:var(--wed);border:2px solid var(--wedb)}
 .t .p.kin .pf,.t .p.wed .pf{background:var(--pfill);color:var(--ink)}
 .t .p.late{background:var(--ash)}.t .p.late.kin{border-color:var(--kinline)}.t .p.late.wed{border-color:var(--wedline)}.t .p.late .pf{background:var(--bg);color:var(--ashink)}
-.lg{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}.lg i{width:16px;height:16px;border-radius:4px;border:2px solid}.lg i.kin{background:var(--kin);border-color:var(--kinb)}.lg i.wed{background:var(--wed);border-color:var(--wedb)}
 .p.blank{border-style:dashed;background:none;color:var(--mut)}.p.blank .pf{background:none;border:1.5px dashed var(--bd)}
 .cp{display:flex;flex-direction:column;align-items:center}.cp.bx{background:var(--cpbg);border-radius:14px;padding:8px 8px 2px}
 .tg{min-height:30px;padding:0 10px;border:0;background:none;font-size:12px;font-weight:600;color:var(--ac2)}
@@ -193,12 +205,14 @@ main{display:flex;gap:16px;align-items:flex-start}
 </style>
 <main>
 <div class="card" id="treeCard">
-<div class="tbar"><button class="btn" data-act="expand">Expand all</button><button class="btn" data-act="collapse">Collapse all</button><span class="lg"><i class="kin"></i>Born into the family</span><span class="lg"><i class="wed"></i>Married in</span></div>
+<div class="tbar nopin"><button class="btn xc" data-act="expand">Expand all</button><button class="btn xc" data-act="collapse">Collapse all</button><button class="pin" id="pinBox" data-act="pins" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4.5l4.5 4.5-3 1.5-3.5 3.5-.5 4-2-2-4.5 4.5M9.5 14.5L5.5 10.5l4-.5 3.5-3.5 1.5-3z"/></svg><span class="pt"><b id="pinBy"></b><p id="pinText"></p></span><span class="more" id="pinMore" hidden>See more</span><span class="cnt" id="pinCnt" hidden></span></button><span class="zm"><button class="btn" data-act="zoomOut" aria-label="Zoom out">−</button><button class="btn" data-act="zoomReset" id="zoomLbl" aria-label="Reset zoom">100%</button><button class="btn" data-act="zoomIn" aria-label="Zoom in">+</button><button class="btn" data-act="zoomFit">Fit</button></span></div>
 <div class="tw"><div id="genCol" aria-label="Members per generation"></div><div class="t" id="tree"></div></div>
 </div>
 
 <style>
-#prof{flex:0 0 330px;position:sticky;top:16px;display:flex;flex-direction:column;gap:12px}
+#prof{position:fixed;inset:0;z-index:20;display:none;justify-content:center;align-items:flex-start;overflow:auto;padding:40px 16px;background:rgba(0,0,0,.5)}
+#prof.open{display:flex}
+.pbox{width:100%;max-width:440px;background:var(--bg);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .hd{font-size:12px;font-weight:600;color:var(--mut);margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .c{flex:1 1 140px;min-height:52px;padding:6px 12px;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px}
@@ -216,11 +230,9 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 .row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--soft);font-size:13px}
 .row span:first-child{color:var(--mut)}.row span:last-child{font-weight:500;text-align:right}
 .tag{font-size:11px;font-weight:600;color:var(--warn);background:var(--warnbg);border-radius:6px;padding:2px 6px}
-#profClose{display:none}
 @media (max-width:760px){
-#prof{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:14px;display:none}
-#prof.open{display:flex}
-#profClose{display:block}
+#prof{padding:0;background:var(--bg)}
+.pbox{max-width:none;min-height:100%;border-radius:0;padding:14px}
 }
 </style>
 <aside id="prof" aria-label="Member profile"></aside>
@@ -295,6 +307,21 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 .upd p{white-space:pre-wrap;overflow-wrap:anywhere}
 .upd .x{align-self:flex-start;min-height:36px;font-size:12.5px}
 </style>
+<div class="modal" id="pinM"><div class="sheet">
+<div class="sbx"><h2 style="font-size:19px">Pinned updates</h2><button class="ib" data-act="closePins" aria-label="Close pinned updates"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div id="pinList" style="display:flex;flex-direction:column;gap:10px"></div>
+</div></div>
+<div class="modal" id="pinDlg"><div class="sheet">
+<h2 style="font-size:19px">Pin this update</h2>
+<label class="fl">Keep it pinned for<select id="pinFor"><option value="86400000">1 day</option><option value="259200000">3 days</option><option value="604800000" selected>1 week</option><option value="1209600000">2 weeks</option><option value="2592000000">1 month</option><option value="0">Until I unpin it</option></select></label>
+<div class="two"><button class="btn" data-act="closePinDlg">Cancel</button><button class="btn pri" data-act="doPin">Pin update</button></div>
+</div></div>
+<div class="modal" id="confDlg" role="alertdialog" aria-labelledby="confT" aria-describedby="confB"><div class="sheet">
+<h2 id="confT" style="font-size:19px"></h2>
+<p class="mut" id="confB"></p>
+<div class="two"><button class="btn" data-act="confNo">Cancel</button><button class="btn dng" data-act="confYes" id="confYes">Delete</button></div>
+</div></div>
+<style>.btn.dng{background:#B4233C;border-color:#B4233C;color:#fff}</style>
 <div id="toast" hidden role="status"></div>
 
 <script type="module" src="app.js"></script>

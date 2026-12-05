@@ -91,7 +91,7 @@ function startData() {
   const updQ = (key, q) => S.unsub.push(onSnapshot(q, snap => {
     S[key] = snap.docs.map(d => { const x = d.data({ serverTimestamps: "estimate" }); return { id: d.id, ...x, at: x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : Date.now() }; }).sort((a, b) => b.at - a.at);
     if (key === "updates") S.updates = S.updates.slice(0, 100);
-    renderBadge(); renderHead(); renderSide();
+    renderBadge(); renderHead(); renderSide(); renderPins(); if ($("#pinM").classList.contains("open")) renderPinList();
     if ($("#updM").classList.contains("open")) { markSeen(); renderUpdates(); }
     if ($("#apprM").classList.contains("open") && S.tab === "upd") renderAdmin();
   }, fail));
@@ -150,12 +150,12 @@ function renderTree() {
 /* Desktop: line each generation label up with the first card of that generation. Labels of collapsed generations hide. */
 function alignGens() {
   const col = $("#genCol"); if (!col || getComputedStyle(col).display === "none") return;
-  const base = col.getBoundingClientRect().top;
+  const base = col.getBoundingClientRect().top, z = parseFloat(document.querySelector(".tw").style.zoom) || 1;
   col.querySelectorAll(".gen").forEach(el => {
     const cards = [...document.querySelectorAll(`#tree .p[data-gen="${el.dataset.g}"]`)];
     if (cards.length) {
       const r = cards.map(c => c.getBoundingClientRect()), top = Math.min(...r.map(x => x.top)) - base;
-      el.hidden = false; el.style.top = top + "px"; el.style.height = r[0].height + "px";
+      el.hidden = false; el.style.top = top / z + "px"; el.style.height = r[0].height / z + "px";
     } else el.hidden = true;
   });
 }
@@ -170,9 +170,9 @@ const chip = (role, id) => A(id) ? `<button class="c" data-act="sel" data-id="${
 const pchip = (role, id, t) => !A(id) && t ? `<div class="c"><span>${role} · not in the tree</span><b>${esc(t)}</b></div>` : chip(role, id);
 function renderProf() {
   const el = $("#prof"), p = A(S.sel);
-  if (!p) { el.classList.remove("open"); el.innerHTML = `<div class="card mut">Select a person in the tree to see their details and close relatives.</div>`; return; }
+  if (!p) { el.classList.remove("open"); el.innerHTML = ""; return; }
   const sibs = sibsOf(p.f, p.m, p.id), kids = kidsOf(p, A(p.s)), ph = S.cache[p.id] || [], face = latest(ph) || p.thumb;
-  el.innerHTML = `<button class="btn" id="profClose" data-act="closeProf">Back to tree</button>
+  el.innerHTML = `<div class="pbox"><div class="sbx"><span class="hd" style="margin:0">Member details</span><button class="ib" id="profClose" data-act="closeProf" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div><div class="hd">Parents</div><div class="chips">${pchip("Father", p.f, p.fn)}${pchip("Mother", p.m, p.mn)}</div></div>
 <div class="card me"><div style="display:flex;gap:12px;align-items:center"><div class="av">${face ? `<img src="${esc(face)}" alt="Photo of ${esc(p.name)}">` : esc(initials(shown(p)))}</div>
 <div><div style="font-size:11.5px;font-weight:600;color:var(--ac)">${genName(p.gen)}</div><h2 style="font-size:19px">${esc(p.name)} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
@@ -185,7 +185,7 @@ ${isAdmin() ? `<button class="btn pri" data-act="edit" data-id="${p.id}">Edit th
 <div><div class="hd">Spouse and siblings</div><div class="chips">${chip("Spouse", p.s)}${sibs.map(s => chip("Sibling", s.id)).join("")}</div>
 ${A(p.s) ? "" : `<button class="btn" style="margin-top:8px;width:100%" data-act="addSpouse" data-id="${p.id}">+ Add spouse</button>`}</div>
 <div><div class="hd">Children</div><div class="chips">${kids.map(k => chip("Child", k.id)).join("")}</div>
-<button class="btn" style="margin-top:8px;width:100%" data-act="addChild" data-id="${p.id}">+ Add child</button></div>`;
+<button class="btn" style="margin-top:8px;width:100%" data-act="addChild" data-id="${p.id}">+ Add child</button></div></div>`;
   el.classList.add("open");
   if (!S.cache[p.id]) loadPhotos(p.id).then(a => { if (S.sel === p.id && a.some(Boolean)) renderProf(); });
 }
@@ -195,7 +195,28 @@ function renderHead() {
   const b = $("#apprBtn"); b.hidden = !isAdmin(); b.textContent = "Admin (" + adminCount() + ")";
   const n = $("#note"); n.hidden = isAdmin() || !S.subs.length; n.textContent = S.subs.length + " of your additions are waiting for admin approval and are not in the tree yet.";
 }
-function render() { if (!S.user || S.user.role === "pending") return; renderHead(); renderGens(); renderTree(); renderProf(); renderSide(); }
+function render() { if (!S.user || S.user.role === "pending") return; renderHead(); renderGens(); renderTree(); renderProf(); renderSide(); renderPins(); applyZoom(); }
+
+/* ---------- desktop zoom ---------- */
+S.zoom = (() => { try { return +localStorage.getItem("britto-zoom") || 1; } catch (e) { return 1; } })();
+function applyZoom() {
+  const z = mobile() ? 1 : S.zoom, tw = document.querySelector(".tw"); if (!tw) return;
+  tw.style.zoom = z; $("#zoomLbl").textContent = Math.round(z * 100) + "%";
+  requestAnimationFrame(alignGens);
+}
+function setZoom(z) { S.zoom = Math.min(2, Math.max(0.3, Math.round(z * 100) / 100)); try { localStorage.setItem("britto-zoom", String(S.zoom)); } catch (e) {} applyZoom(); }
+function fitZoom() {
+  const tw = document.querySelector(".tw"), card = $("#treeCard"); tw.style.zoom = 1;
+  const avail = card.clientWidth - 48, need = tw.scrollWidth;
+  setZoom(need > 0 ? Math.min(1.5, avail / need) : 1);
+}
+$("#treeCard").addEventListener("wheel", e => { if (!e.ctrlKey || mobile()) return; e.preventDefault(); setZoom(S.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
+$("#prof").addEventListener("click", e => { if (e.target.id === "prof") ACT.closeProf(); });
+addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  const m = [...document.querySelectorAll(".modal.open")].pop();
+  if (m) m.classList.remove("open"); else if ($("#prof").classList.contains("open")) ACT.closeProf(); else menu(false);
+});
 
 /* ---------- mobile sidebar ---------- */
 function renderSide() {
@@ -229,10 +250,32 @@ const updCard = (x, extra) => `<div class="upd"><div class="h"><b>${esc(x.byName
 function pendUpdHtml() {
   return S.updPend.length ? S.updPend.map(x => updCard(x, `<div class="two"><button class="btn" data-act="rejectUpd" data-id="${x.id}">Reject</button><button class="btn pri" data-act="approveUpd" data-id="${x.id}">Approve</button></div>`)).join("") : `<p class="mut">No updates are waiting for approval.</p>`;
 }
+function ask(title, body, label, fn) { $("#confT").textContent = title; $("#confB").textContent = body; $("#confYes").textContent = label; S.confFn = fn; $("#confDlg").classList.add("open"); $("#confYes").focus(); }
+
+/* ---------- pinned updates ---------- */
+const pinnedList = () => S.updates.filter(x => x.pinned && (!x.pinUntil || x.pinUntil > Date.now())).sort((a, b) => (b.pinnedAt || 0) - (a.pinnedAt || 0));
+const pinNote = x => x.pinUntil ? "Pinned until " + fmtMs(x.pinUntil) : "Pinned until unpinned";
+function fmtMs(ms) { const d = new Date(ms); return d.getDate() + " " + MON[d.getMonth()] + " " + d.getFullYear(); }
+function renderPins() {
+  const list = pinnedList(), box = $("#pinBox"); if (!box) return;
+  box.hidden = !list.length; document.querySelector(".tbar").classList.toggle("nopin", !list.length);
+  if (!list.length) return;
+  const x = list[0], c = $("#pinCnt"), more = $("#pinMore");
+  $("#pinBy").textContent = "Pinned · " + (x.byName || "Family member"); $("#pinText").textContent = x.text;
+  c.hidden = list.length < 2; c.textContent = String(list.length);
+  box.setAttribute("aria-label", list.length > 1 ? list.length + " pinned updates. Open to read them all." : "Pinned update. Open to read it.");
+  requestAnimationFrame(() => { const t = $("#pinText"); more.hidden = !(t.scrollHeight > t.clientHeight + 1 || list.length > 1); more.textContent = list.length > 1 && !(t.scrollHeight > t.clientHeight + 1) ? "See all" : "See more"; });
+}
+function renderPinList() {
+  $("#pinList").innerHTML = pinnedList().map(x => updCard(x, `<span class="mut" style="font-size:12px">${pinNote(x)}</span>${isAdmin() ? `<button class="btn x" data-act="unpin" data-id="${x.id}">Unpin</button>` : ""}`)).join("") || `<p class="mut">Nothing is pinned right now.</p>`;
+}
+setInterval(renderPins, 60000);
+
 function renderUpdates() {
   const mine = S.updMine.map(x => updCard(x, `<span class="tag" style="align-self:flex-start">Waiting for admin approval</span><button class="btn x" data-act="delUpd" data-id="${x.id}">Withdraw</button>`)).join("");
   const pend = isAdmin() && S.updPend.length ? `<div class="hd">Waiting for your approval</div>` + pendUpdHtml() + `<div class="hd">Published</div>` : "";
-  const ok = S.updates.length ? S.updates.map(x => updCard(x, isAdmin() || x.by === S.user.uid ? `<button class="btn x" data-act="delUpd" data-id="${x.id}">Delete</button>` : "")).join("") : `<p class="mut">No updates yet. Share the first one.</p>`;
+  const live = x => x.pinned && (!x.pinUntil || x.pinUntil > Date.now());
+  const ok = S.updates.length ? S.updates.map(x => updCard(x, (live(x) ? `<span class="mut" style="font-size:12px">${pinNote(x)}</span>` : "") + `<div class="acts">${isAdmin() ? (live(x) ? `<button class="btn x" data-act="unpin" data-id="${x.id}">Unpin</button>` : `<button class="btn x" data-act="pin" data-id="${x.id}">Pin</button>`) : ""}${isAdmin() || x.by === S.user.uid ? `<button class="btn x" data-act="delUpd" data-id="${x.id}">Delete</button>` : ""}</div>`)).join("") : `<p class="mut">No updates yet. Share the first one.</p>`;
   $("#updList").innerHTML = mine + pend + ok;
 }
 function openUpdates(focus) { menu(false); $("#updErr").textContent = ""; renderUpdates(); markSeen(); $("#updM").classList.add("open"); if (focus) $("#updText").focus(); }
@@ -349,8 +392,24 @@ const ACT = {
   compose: () => openUpdates(true),
   closeUpd: () => $("#updM").classList.remove("open"),
   approveUpd: async t => { try { await updateDoc(doc(db, "updates", t.dataset.id), { status: "ok", createdAt: serverTimestamp() }); toast("Update approved and published."); } catch (e) { fail(e); } },
-  rejectUpd: async t => { try { await deleteDoc(doc(db, "updates", t.dataset.id)); toast("Update rejected."); } catch (e) { fail(e); } },
-  delUpd: async t => { try { await deleteDoc(doc(db, "updates", t.dataset.id)); toast("Update deleted."); } catch (e) { fail(e); } },
+  rejectUpd: t => { const id = t.dataset.id; ask("Reject this update?", "It will be deleted. This can't be undone.", "Reject", async () => { try { await deleteDoc(doc(db, "updates", id)); toast("Update rejected."); } catch (e) { fail(e); } }); },
+  pins: () => { renderPinList(); $("#pinM").classList.add("open"); },
+  closePins: () => $("#pinM").classList.remove("open"),
+  pin: t => { S.pinTarget = t.dataset.id; $("#pinDlg").classList.add("open"); },
+  closePinDlg: () => $("#pinDlg").classList.remove("open"),
+  doPin: async () => { const ms = +$("#pinFor").value; try { await updateDoc(doc(db, "updates", S.pinTarget), { pinned: true, pinnedAt: Date.now(), pinUntil: ms ? Date.now() + ms : 0 }); $("#pinDlg").classList.remove("open"); toast("Update pinned."); } catch (e) { fail(e); } },
+  unpin: async t => { try { await updateDoc(doc(db, "updates", t.dataset.id), { pinned: false }); toast("Update unpinned."); } catch (e) { fail(e); } },
+  zoomIn: () => setZoom(S.zoom * 1.1),
+  zoomOut: () => setZoom(S.zoom / 1.1),
+  zoomReset: () => setZoom(1),
+  zoomFit: () => fitZoom(),
+  delUpd: t => {
+    const id = t.dataset.id, mine = S.updMine.some(x => x.id === id);
+    ask(mine ? "Withdraw this update?" : "Delete this update?", mine ? "It will be removed before an admin sees it. This can't be undone." : "It will be removed for everyone. This can't be undone.", mine ? "Withdraw" : "Delete",
+      async () => { try { await deleteDoc(doc(db, "updates", id)); toast(mine ? "Update withdrawn." : "Update deleted."); } catch (e) { fail(e); } });
+  },
+  confNo: () => { S.confFn = null; $("#confDlg").classList.remove("open"); },
+  confYes: async () => { const f = S.confFn; S.confFn = null; $("#confDlg").classList.remove("open"); if (f) await f(); },
   sel: t => { S.sel = t.dataset.id; render(); },
   closeProf: () => { S.sel = null; render(); },
   tog: t => { const id = t.dataset.id; S.open[id] = id.startsWith("ph:") ? S.open[id] === false : !S.open[id]; renderTree(); },
