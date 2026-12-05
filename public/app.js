@@ -2,6 +2,15 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { mountAurora } from "./aurora.js";
+
+/* Background: change these values to restyle the aurora. */
+const AURORA = { speed: 0.6, scale: 1.5, brightness: 1, color1: "#f7f7f7", color2: "#e100ff", bandHeight: 0.5, bandSpread: 1, enableMouseInteraction: true, mouseInfluence: 0.25, spectrum: 1, colorSpeed: 1, noiseFrequency: 2.5, noiseAmplitude: 1, tilt: 0, octaveDecay: 0.1, layerOffset: 0, clickPulse: true, intro: true };
+try {
+  const dark = matchMedia("(prefers-color-scheme:dark)");
+  const aurora = mountAurora(document.getElementById("aurora"), { ...AURORA, lightMode: !dark.matches });
+  dark.addEventListener("change", e => aurora.set({ light: !e.matches }));
+} catch (e) { console.warn("Aurora background unavailable", e); }
 
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
 const DOMAIN = "@britto.local";
