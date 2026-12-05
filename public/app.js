@@ -110,7 +110,7 @@ onAuthStateChanged(auth, user => {
 /* ---------- tree ---------- */
 const shown = p => p.nick || p.name;
 const initials = s => String(s).split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
-function pill(p) { return `<button class="p${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}"><span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.late ? "Late · " : ""}${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
+function pill(p) { return `<button class="p${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}${p.late ? " (late)" : ""}">${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
 function unit(id, seen) {
   const a = A(id); if (!a || seen[id]) return ""; seen[id] = 1; const b = A(a.s); if (b) seen[b.id] = 1; const k = kidsOf(a, b), o = !!S.open[id];
   return `<li><div class="u">${pill(a)}${b ? pill(b) : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}">${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}</button>` + (o ? `<ul>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "") + `</li>`;
@@ -130,7 +130,8 @@ function renderTree() {
 }
 function renderGens() {
   const gs = S.people.length ? Array.from({ length: maxGen() }, (_, i) => i + 1) : [];
-  const h = gs.map(g => { const ps = S.people.filter(p => p.gen === g), l = ps.filter(p => p.late).length; return `<div class="gen"><b>Gen ${g}</b><span>Members <i>${ps.length}</i> · Late <i>${l}</i></span></div>`; }).join("");
+  const hasPar = p => !!(A(p.f) || A(p.m)), marriedIn = p => !hasPar(p) && !!A(p.s) && hasPar(A(p.s));
+  const h = gs.map(g => { const ps = S.people.filter(p => p.gen === g && !marriedIn(p)), l = ps.filter(p => p.late).length; return `<div class="gen"><b>Gen ${g}</b><span>Members <i>${ps.length}</i> · Late <i>${l}</i></span></div>`; }).join("");
   $("#gens").innerHTML = h; $("#genCol").innerHTML = h;
 }
 const chip = (role, id) => A(id) ? `<button class="c" data-act="sel" data-id="${id}"><span>${role}</span><b>${esc(A(id).name)}${A(id).late ? " (late)" : ""}</b></button>` : `<div class="c"><span>${role}</span><b>Not added yet</b></div>`;

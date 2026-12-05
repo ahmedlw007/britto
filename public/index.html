@@ -94,7 +94,7 @@ header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:s
 .gen span i{font-style:normal;font-weight:600;color:var(--ink)}
 </style>
 <div id="gens" aria-label="Members per generation"></div>
-<p class="mut" style="font-size:12.5px">Members is the total for the generation, including late members.</p>
+<p class="mut" id="genNote" style="font-size:12.5px">Members counts people born into the family, including late members. Spouses who married in are not counted.</p>
 
 <style>
 main{display:flex;gap:16px;align-items:flex-start}
@@ -104,13 +104,14 @@ main{display:flex;gap:16px;align-items:flex-start}
 .t ul{margin:0;padding:0}
 .t li{list-style:none;position:relative;display:flex;flex-direction:column}
 .u{display:flex;gap:4px}
-.p{width:100px;height:118px;padding:8px 6px;border:1.5px solid var(--bd);border-radius:12px;background:var(--card);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.p{position:relative;width:104px;height:136px;padding:8px 6px;border:1.5px solid var(--bd);border-radius:12px;background:var(--card);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
 .p .pf{width:64px;height:64px;border-radius:10px;background:var(--acbg);color:var(--ac);font-weight:600;font-size:18px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
 .p .pf img{width:100%;height:100%;object-fit:cover}
-.p b{font-size:12.5px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.p .yr{font-size:11px;color:var(--mut)}
+.p b{flex-shrink:0;width:100%;font-size:12.5px;line-height:16px;max-height:32px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.p .yr{flex-shrink:0;font-size:11px;line-height:14px;color:var(--mut)}
+.p .lb{position:absolute;top:5px;right:5px;width:18px;height:18px;border-radius:50%;background:var(--ashink);font-size:10.5px;font-weight:700;line-height:18px;text-align:center}
 .p.on{border-color:var(--ac);background:var(--acbg)}
-.p.late{background:var(--ash);border-color:var(--ash);color:var(--ashink)}.p.late span{color:var(--ashink)}.p.late .pf{background:var(--bg);color:var(--ashink)}.p.late .pf img{filter:grayscale(1)}
+.p.late{background:var(--ash);border-color:var(--ash);color:var(--ashink)}.p.late span{color:var(--ashink)}.p.late .pf{background:var(--bg);color:var(--ashink)}.p.late .lb{color:var(--card)}.p.late .pf img{filter:grayscale(1)}
 .p.late.on{border-color:var(--ac)}
 .p.blank{border-style:dashed;background:none;color:var(--mut)}.p.blank .pf{background:none;border:1.5px dashed var(--bd)}
 .tg{position:relative;margin-top:8px;min-height:30px;padding:0 10px;border:1.5px solid var(--bd);border-radius:999px;background:var(--bg);font-size:11.5px;font-weight:600;color:var(--ac2)}
@@ -120,7 +121,7 @@ main{display:flex;gap:16px;align-items:flex-start}
 .tw{display:flex;gap:20px;min-width:max-content}
 .t{flex:1}
 #genCol{display:block;width:120px;flex-shrink:0}
-#genCol .gen{height:118px;margin-bottom:82px;padding:0;background:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}
+#genCol .gen{height:136px;margin-bottom:82px;padding:0;background:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}
 #genCol .gen b{margin:0 0 2px}#genCol .gen span{font-size:12px;margin:0}
 .t>ul{display:flex;justify-content:center;min-width:max-content}
 .t ul ul{display:flex;justify-content:center;position:relative;padding-top:22px}
@@ -139,7 +140,8 @@ main{display:flex;gap:16px;align-items:flex-start}
 #app{padding:14px}
 .t ul ul{margin:10px 0 0 12px;padding-left:12px;border-left:1.5px solid var(--line)}
 .t ul ul>li{padding-top:10px}.t ul ul>li:first-child{padding-top:0}
-.p{width:96px}
+.p{width:100px}
+#gens,#genNote{display:none!important}
 .tg{align-self:flex-start;min-height:36px}
 }
 </style>
