@@ -104,14 +104,15 @@ main{display:flex;gap:16px;align-items:flex-start}
 .t ul{margin:0;padding:0}
 .t li{list-style:none;position:relative;display:flex;flex-direction:column}
 .u{display:flex;gap:4px}
-.p{width:124px;min-height:50px;padding:6px 8px;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);text-align:left;display:flex;align-items:center;gap:6px}
-.p .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
-.p b{font-size:12.5px;font-weight:600}.p span{font-size:11px;color:var(--mut)}
-.th{width:30px;height:30px;border-radius:50%;object-fit:cover;flex-shrink:0}
+.p{width:100px;height:118px;padding:8px 6px;border:1.5px solid var(--bd);border-radius:12px;background:var(--card);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
+.p .pf{width:64px;height:64px;border-radius:10px;background:var(--acbg);color:var(--ac);font-weight:600;font-size:18px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+.p .pf img{width:100%;height:100%;object-fit:cover}
+.p b{font-size:12.5px;font-weight:600;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p .yr{font-size:11px;color:var(--mut)}
 .p.on{border-color:var(--ac);background:var(--acbg)}
-.p.late{background:var(--ash);border-color:var(--ash);color:var(--ashink)}.p.late span{color:var(--ashink)}.p.late .th{filter:grayscale(1)}
+.p.late{background:var(--ash);border-color:var(--ash);color:var(--ashink)}.p.late span{color:var(--ashink)}.p.late .pf{background:var(--bg);color:var(--ashink)}.p.late .pf img{filter:grayscale(1)}
 .p.late.on{border-color:var(--ac)}
-.p.blank{border-style:dashed;background:none;color:var(--mut)}
+.p.blank{border-style:dashed;background:none;color:var(--mut)}.p.blank .pf{background:none;border:1.5px dashed var(--bd)}
 .tg{position:relative;margin-top:8px;min-height:30px;padding:0 10px;border:1.5px solid var(--bd);border-radius:999px;background:var(--bg);font-size:11.5px;font-weight:600;color:var(--ac2)}
 #genCol{display:none}
 @media (min-width:761px){
@@ -119,10 +120,8 @@ main{display:flex;gap:16px;align-items:flex-start}
 .tw{display:flex;gap:20px;min-width:max-content}
 .t{flex:1}
 #genCol{display:block;width:120px;flex-shrink:0}
-#genCol .gen{height:50px;margin-bottom:82px;padding:0;background:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}
+#genCol .gen{height:118px;margin-bottom:82px;padding:0;background:none;border-radius:0;display:flex;flex-direction:column;justify-content:center}
 #genCol .gen b{margin:0 0 2px}#genCol .gen span{font-size:12px;margin:0}
-.p{height:50px}
-.p .tx{overflow:hidden}.p .tx b,.p .tx span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .t>ul{display:flex;justify-content:center;min-width:max-content}
 .t ul ul{display:flex;justify-content:center;position:relative;padding-top:22px}
 .t li{align-items:center}
@@ -140,7 +139,7 @@ main{display:flex;gap:16px;align-items:flex-start}
 #app{padding:14px}
 .t ul ul{margin:10px 0 0 12px;padding-left:12px;border-left:1.5px solid var(--line)}
 .t ul ul>li{padding-top:10px}.t ul ul>li:first-child{padding-top:0}
-.p{flex:1;width:auto;min-width:0}
+.p{width:96px}
 .tg{align-self:flex-start;min-height:36px}
 }
 </style>
@@ -198,6 +197,7 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 <div class="modal" id="formM"><form class="sheet" id="mForm">
 <h2 id="fTitle" style="font-size:19px">Add a family member</h2>
 <label class="fl">Full name<input id="fName" required></label>
+<label class="fl">Nickname / preferred name<input id="fNick" placeholder="Optional. Shown in the tree"></label>
 <div class="two">
 <label class="fl">Gender<select id="fSex"><option value="M">Male</option><option value="F">Female</option></select></label>
 <label class="fl">Date of birth<input id="fDob" type="date"></label>
