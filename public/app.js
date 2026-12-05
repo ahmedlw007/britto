@@ -18,7 +18,7 @@ const FIELDS = ["name", "nick", "sex", "gen", "f", "m", "s", "fn", "mn", "dob", 
 const STG = ["Childhood", "Youth", "Recent"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const S = { updates: [], updMine: [], updPend: [], people: [], subs: [], pendUsers: [], users: [], user: null, sel: null, open: {}, edit: null, ph: [], phId: null, phFor: "modal", tab: "subs", cache: {}, unsub: [], unsubMe: null, registering: false, first: true, tempPw: {}, delArm: false };
+const S = { linkReqs: [], myLink: null, updates: [], updMine: [], updPend: [], people: [], subs: [], pendUsers: [], users: [], user: null, sel: null, open: {}, edit: null, ph: [], phId: null, phFor: "modal", tab: "subs", cache: {}, unsub: [], unsubMe: null, registering: false, first: true, tempPw: {}, delArm: false };
 
 /* ---------- helpers ---------- */
 const $ = s => document.querySelector(s);
@@ -95,11 +95,16 @@ function startData() {
     if ($("#updM").classList.contains("open")) { markSeen(); renderUpdates(); }
     if ($("#apprM").classList.contains("open") && S.tab === "upd") renderAdmin();
   }, fail));
+  S.unsub.push(onSnapshot(isAdmin() ? collection(db, "links") : query(collection(db, "links"), where("uid", "==", S.user.uid)), q => {
+    const all = q.docs.map(d => ({ id: d.id, ...d.data() }));
+    S.linkReqs = isAdmin() ? all : []; S.myLink = all.find(x => x.uid === S.user.uid) || null;
+    renderHead(); renderSide(); renderProf(); if ($("#apprM").classList.contains("open") && S.tab === "users") renderAdmin();
+  }, fail));
   updQ("updates", query(collection(db, "updates"), where("status", "==", "ok")));
   updQ("updMine", query(collection(db, "updates"), where("by", "==", S.user.uid), where("status", "==", "pending")));
   if (isAdmin()) updQ("updPend", query(collection(db, "updates"), where("status", "==", "pending")));
   S.unsub.push(onSnapshot(collection(db, "members"), q => {
-    S.people = q.docs.map(d => ({ id: d.id, ...d.data() }));
+    S.people = q.docs.map(d => { const x = { id: d.id, ...d.data() }; x.full = x.name || ""; x.name = x.name || x.nick || ""; return x; });
     if (S.first) { S.first = false; if (!mobile()) S.people.forEach(p => S.open[p.id] = 1); }
     if (S.sel && !P(S.sel)) S.sel = null;
     render();
@@ -128,7 +133,7 @@ onAuthStateChanged(auth, user => {
 const shown = p => p.nick || p.name;
 const initials = s => String(s).split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
 const relOf = p => hasPar(p) ? (p.sex === "F" ? "Daughter" : "Son") : "";
-function pill(p, rel) { return `<button data-gen="${p.gen}" class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}${rel ? ", " + rel : ""}${p.late ? " (late)" : ""}">${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}${rel == null ? "" : `<span class="rel">${rel || "&nbsp;"}</span>`}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
+function pill(p, rel) { return `<button data-gen="${p.gen}" class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}${rel ? ", " + rel : ""}${p.isAdmin ? ", admin" : ""}${p.late ? " (late)" : ""}">${p.isAdmin ? '<span class="ab" aria-hidden="true">A</span>' : ""}${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}${rel == null ? "" : `<span class="rel">${rel || "&nbsp;"}</span>`}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
 function unit(id, seen) {
   const a = A(id); if (!a || seen[id]) return ""; seen[id] = 1; const b = A(a.s) || partners(a).find(x => !seen[x.id] && outside(x)); if (b) seen[b.id] = 1; const k = kidsOf(a, b), o = !!S.open[id];
   return `<li${o && k.length ? ' class="wide"' : ""}><div class="cp${b || k.length ? " bx" : ""}"><div class="u">${pill(a, relOf(a))}${b ? pill(b, "Married to") : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}" aria-label="${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}">${k.length} ${k.length > 1 ? "children" : "child"} ${arrow(o)}</button></div>` + (o ? `<ul${k.length > 2 ? ' class="g2"' : ""}>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "</div>") + `</li>`;
@@ -175,12 +180,13 @@ function renderProf() {
   el.innerHTML = `<div class="pbox"><div class="sbx"><span class="hd" style="margin:0">Member details</span><button class="ib" id="profClose" data-act="closeProf" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div><div class="hd">Parents</div><div class="chips">${pchip("Father", p.f, p.fn)}${pchip("Mother", p.m, p.mn)}</div></div>
 <div class="card me"><div style="display:flex;gap:12px;align-items:center"><div class="av">${face ? `<img src="${esc(face)}" alt="Photo of ${esc(p.name)}">` : esc(initials(shown(p)))}</div>
-<div><div style="font-size:11.5px;font-weight:600;color:var(--ac)">${genName(p.gen)}</div><h2 style="font-size:19px">${esc(p.name)} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
+<div><div style="font-size:11.5px;font-weight:600;color:var(--ac)">${genName(p.gen)}</div><h2 style="font-size:19px">${esc(p.name)} ${p.isAdmin ? '<span class="atag">Admin</span>' : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
 <div><div class="row"><span>Nickname</span><span>${esc(p.nick || "Not added")}</span></div><div class="row"><span>Father</span><span>${esc(pn(p.f, p.fn))}</span></div><div class="row"><span>Mother</span><span>${esc(pn(p.m, p.mn))}</span></div>
 <div class="row"><span>Date of birth</span><span>${fmt(p.dob)}</span></div><div class="row"><span>Blood group</span><span>${esc(p.bg || "Unknown")}</span></div>
 <div class="row"><span>Contact no.</span><span>${esc(p.tel || "Not added")}</span></div></div>
 <div class="stg">${STG.map((n, i) => ph[i] ? `<figure><div class="ph"><img src="${esc(ph[i])}" alt="${n} photo"></div>${n}</figure>` : "").join("")}</div>
 <button class="btn" data-act="photos" data-id="${p.id}">Add or change photos</button>
+${linkBtn(p)}
 ${isAdmin() ? `<button class="btn pri" data-act="edit" data-id="${p.id}">Edit these details</button>` : ""}</div>
 <div><div class="hd">Spouse and siblings</div><div class="chips">${chip("Spouse", p.s)}${sibs.map(s => chip("Sibling", s.id)).join("")}</div>
 ${A(p.s) ? "" : `<button class="btn" style="margin-top:8px;width:100%" data-act="addSpouse" data-id="${p.id}">+ Add spouse</button>`}</div>
@@ -221,8 +227,8 @@ addEventListener("keydown", e => {
 /* ---------- mobile sidebar ---------- */
 function renderSide() {
   if (!S.user) return;
-  const u = S.user, me = S.people.find(p => p.tel && normPhone(p.tel) === u.phone), face = me && me.thumb;
-  $("#sbMe").innerHTML = `<div class="av">${face ? `<img src="${esc(face)}" alt="">` : esc(initials(u.name || u.phone || "?"))}</div><div><b>${esc(u.name || "No name")}</b><span>${esc(u.phone || "")} · ${esc(u.role)}${me ? " · " + genName(me.gen) : ""}</span></div>`;
+  const u = S.user, linked = S.people.find(p => p.acct === u.uid), me = linked || memberFor(u.phone, u.name), face = me && me.thumb;
+  $("#sbMe").innerHTML = `<div class="av">${face ? `<img src="${esc(face)}" alt="">` : esc(initials(u.name || u.phone || "?"))}</div><div><b>${esc(u.name || "No name")}</b><span>${esc(u.phone || "")} · ${esc(u.role)}${me ? " · " + genName(me.gen) : ""}</span>${linked ? "" : `<span style="display:block;margin-top:4px">${S.myLink ? "Your link to the tree is waiting for approval." : "Not linked to the tree yet. Open your own tile and tap This is me."}</span>`}</div>`;
   const a = $("#sbAdmin"); a.hidden = !isAdmin(); a.textContent = "Admin actions (" + adminCount() + ")";
   const gs = S.people.length ? Array.from({ length: maxGen() }, (_, i) => i + 1).filter(g => S.people.some(p => p.gen === g)) : [];
   $("#sbGens").innerHTML = gs.map(g => {
@@ -245,7 +251,7 @@ function when(ms) {
   if (m < 1) return "Just now"; if (m < 60) return m + " min ago"; if (m < 1440) return Math.round(m / 60) + " h ago";
   const d = new Date(ms); return d.getDate() + " " + MON[d.getMonth()] + " " + d.getFullYear();
 }
-const adminCount = () => S.subs.length + S.pendUsers.length + S.updPend.length;
+const adminCount = () => S.subs.length + S.pendUsers.length + S.updPend.length + S.linkReqs.length;
 const updCard = (x, extra) => `<div class="upd"><div class="h"><b>${esc(x.byName || "Family member")}</b><span>${when(x.at)}</span></div><p>${esc(x.text)}</p>${extra}</div>`;
 function pendUpdHtml() {
   return S.updPend.length ? S.updPend.map(x => updCard(x, `<div class="two"><button class="btn" data-act="rejectUpd" data-id="${x.id}">Reject</button><button class="btn pri" data-act="approveUpd" data-id="${x.id}">Approve</button></div>`)).join("") : `<p class="mut">No updates are waiting for approval.</p>`;
@@ -259,7 +265,37 @@ function openGen(g) {
   $("#genSheet").style.maxWidth = mobile() ? "" : Math.max(500, cols * 132 + 40) + "px";
   $("#genM").classList.add("open");
 }
-const sender = x => { const m = x.byPhone ? S.people.find(p => p.tel && normPhone(p.tel) === x.byPhone) : null; return { name: m ? shown(m) : (x.byName || "Family member"), img: m && m.thumb }; };
+/* Find the tree member behind an account: by contact number first, then by matching name. */
+const normName = v => String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+function memberFor(phone, name) {
+  const byTel = phone ? S.people.find(p => p.tel && normPhone(p.tel) === phone) : null;
+  if (byTel) return byTel;
+  const n = normName(name); if (!n) return null;
+  const hits = S.people.filter(p => normName(p.name) === n || normName(p.nick) === n);
+  return hits.length === 1 ? hits[0] : null;
+}
+const sender = x => { const m = S.people.find(p => p.acct && p.acct === x.by) || memberFor(x.byPhone, x.byName); return { name: m ? shown(m) : (x.byName || "Family member"), img: m && m.thumb }; };
+/* ---------- account to member links ---------- */
+async function linkAccount(uid, memberId, role) {
+  const b = writeBatch(db), old = S.people.find(p => p.acct === uid);
+  if (old && old.id !== memberId) b.update(doc(db, "members", old.id), { acct: "", isAdmin: false });
+  if (memberId) {
+    const tgt = P(memberId);
+    if (tgt.acct && tgt.acct !== uid) b.update(doc(db, "users", tgt.acct), { memberId: "" });
+    b.update(doc(db, "members", memberId), { acct: uid, isAdmin: role === "admin" });
+  }
+  b.update(doc(db, "users", uid), { memberId: memberId || "" });
+  await b.commit();
+  const u = S.users.find(x => x.uid === uid); if (u) u.memberId = memberId || "";
+}
+function linkOpts(sel) {
+  return `<option value="">Not linked</option>` + S.people.slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(p.name)} (${genName(p.gen)})</option>`).join("");
+}
+function linkBtn(p) {
+  if (S.people.some(x => x.acct === S.user.uid)) return "";
+  if (S.myLink) return S.myLink.memberId === p.id ? `<p class="mut" style="font-size:12.5px">Your request to link your account to this profile is waiting for admin approval.</p><button class="btn" data-act="cancelLink">Cancel request</button>` : "";
+  return p.acct ? "" : `<button class="btn" data-act="thisIsMe" data-id="${p.id}">This is me</button>`;
+}
 function ask(title, body, label, fn) { $("#confT").textContent = title; $("#confB").textContent = body; $("#confYes").textContent = label; S.confFn = fn; $("#confDlg").classList.add("open"); $("#confYes").focus(); }
 
 /* ---------- pinned updates ---------- */
@@ -303,7 +339,7 @@ async function openForm(pre) {
   pre = pre || {}; const e = pre.edit ? P(pre.edit) : null; S.edit = e ? e.id : null; const v = e || pre;
   $("#fTitle").textContent = e ? "Edit member" : "Add a family member";
   $("#fSave").textContent = e ? "Save changes" : isAdmin() ? "Add to tree" : "Submit for approval";
-  $("#fName").value = e ? e.name : ""; $("#fNick").value = e ? e.nick || "" : ""; $("#fSex").value = e ? e.sex : "M"; $("#fDob").value = e ? e.dob || "" : ""; $("#fBg").value = e ? e.bg || "" : ""; $("#fTel").value = e ? e.tel || "" : ""; $("#fLate").checked = !!(e && e.late);
+  $("#fName").value = e ? e.full || "" : ""; $("#fNick").value = e ? e.nick || "" : ""; $("#fSex").value = e ? e.sex : "M"; $("#fDob").value = e ? e.dob || "" : ""; $("#fBg").value = e ? e.bg || "" : ""; $("#fTel").value = e ? e.tel || "" : ""; $("#fLate").checked = !!(e && e.late);
   $("#fFn").value = e && e.fn || ""; $("#fMn").value = e && e.mn || "";
   const others = S.people.filter(p => p.id !== S.edit);
   opts($("#fF"), others.filter(p => p.sex === "M"), v.f, "Not in the tree"); opts($("#fM"), others.filter(p => p.sex === "F"), v.m, "Not in the tree");
@@ -342,7 +378,7 @@ function cascade(batch, id, gen, spouseId) {
 function linkSpouse(batch, id, s) { const sp = P(s); if (sp && !A(sp.s)) batch.update(doc(db, "members", s), { s: id }); }
 async function submitForm(ev) {
   ev.preventDefault(); const d = formVals();
-  if (!d.name) { $("#fErr").textContent = "Enter the full name."; return; }
+  if (!d.nick) { $("#fErr").textContent = "Enter a nickname or preferred name."; return; }
   const btn = $("#fSave"); btn.disabled = true;
   try {
     const data = pick(d), ph = ph3(), thumb = await makeThumb(ph), has = ph.some(Boolean);
@@ -367,7 +403,7 @@ async function renderAdmin() {
   document.querySelectorAll(".tabs .btn").forEach(b => b.classList.toggle("on", b.dataset.t === S.tab));
   const el = $("#apprList");
   if (S.tab === "subs") {
-    el.innerHTML = S.subs.length ? S.subs.map(p => { const sibs = sibsOf(p.f, p.m, null); return `<div class="pend"><b>${esc(p.name)}${p.nick ? " (" + esc(p.nick) + ")" : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</b>
+    el.innerHTML = S.subs.length ? S.subs.map(p => { const sibs = sibsOf(p.f, p.m, null); return `<div class="pend"><b>${esc(p.nick || p.name)}${p.name && p.nick ? " (" + esc(p.name) + ")" : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</b>
 <div class="mut" style="font-size:12.5px">${genName(p.gen)} · ${p.sex === "M" ? "Male" : "Female"} · Born ${fmt(p.dob)} · Blood ${esc(p.bg || "unknown")} · ${esc(p.tel || "no contact no.")}<br>
 Father: ${esc(pn(p.f, p.fn))} · Mother: ${esc(pn(p.m, p.mn))} · Spouse: ${p.s ? esc(nm(p.s)) : "None"} · Photos: ${(p.ph || []).filter(Boolean).length}<br>Siblings: ${sibs.length ? esc(sibs.map(s => s.name).join(", ")) : "None found"}<br>Submitted by ${esc(p.byName || "")}</div>
 <div class="two"><button class="btn" data-act="reject" data-id="${p.id}">Reject</button><button class="btn pri" data-act="approve" data-id="${p.id}">Approve</button></div></div>`; }).join("") : `<p class="mut">No new members are waiting for approval.</p>`;
@@ -377,8 +413,10 @@ Father: ${esc(pn(p.f, p.fn))} · Mother: ${esc(pn(p.m, p.mn))} · Spouse: ${p.s 
     if (S.tab !== "users") return;
     const ord = { pending: 0, admin: 1, member: 2 };
     S.users.sort((a, b) => ord[a.role] - ord[b.role] || String(a.name).localeCompare(String(b.name)));
-    el.innerHTML = S.users.map(u => { const me = u.uid === S.user.uid; return `<div class="pend"><b>${esc(u.name || "No name")} <span class="tag">${esc(u.role)}</span></b>
-<div class="mut" style="font-size:12.5px">${esc(u.phone || "")}${me ? " · this is you" : ""}${S.tempPw[u.uid] ? `<br>New password: <b style="color:var(--ink)">${esc(S.tempPw[u.uid])}</b> (pass it on, it is shown only here)` : ""}</div>
+    const reqs = S.linkReqs.length ? `<div class="hd">Link requests</div>` + S.linkReqs.map(r => `<div class="pend"><b>${esc(r.name || r.phone)} says they are ${esc(P(r.memberId) ? P(r.memberId).name : "a removed profile")}</b><div class="mut" style="font-size:12.5px">${esc(r.phone || "")}${P(r.memberId) ? " · " + genName(P(r.memberId).gen) : ""}</div><div class="two"><button class="btn" data-act="rejLink" data-id="${r.uid}">Reject</button><button class="btn pri" data-act="okLink" data-id="${r.uid}">Approve</button></div></div>`).join("") + `<div class="hd">Accounts</div>` : "";
+    el.innerHTML = reqs + S.users.map(u => { const me = u.uid === S.user.uid; return `<div class="pend"><b>${esc(u.name || "No name")} <span class="tag">${esc(u.role)}</span></b>
+<div class="mut" style="font-size:12.5px">${esc(u.phone || "")}${me ? " · this is you" : ""}${u.memberId && P(u.memberId) ? " · linked to " + esc(P(u.memberId).name) : ""}${S.tempPw[u.uid] ? `<br>New password: <b style="color:var(--ink)">${esc(S.tempPw[u.uid])}</b> (pass it on, it is shown only here)` : ""}</div>
+<div class="lnk"><label class="fl">Linked tree member<select data-link="${u.uid}">${linkOpts(u.memberId)}</select></label><button class="btn" data-act="linkAcct" data-id="${u.uid}">Save link</button></div>
 ${me ? "" : `<div class="acts">${u.role === "pending" ? `<button class="btn pri" data-act="role" data-id="${u.uid}" data-r="member">Approve account</button>` : ""}${u.role === "member" ? `<button class="btn" data-act="role" data-id="${u.uid}" data-r="admin">Make admin</button>` : ""}${u.role === "admin" ? `<button class="btn" data-act="role" data-id="${u.uid}" data-r="member">Remove admin</button>` : ""}${u.role !== "pending" ? `<button class="btn" data-act="resetPw" data-id="${u.uid}">Reset password</button>` : ""}<button class="btn" data-act="delUser" data-id="${u.uid}">${u.role === "pending" ? "Reject" : "Remove account"}</button></div>`}</div>`; }).join("");
   } else if (S.tab === "upd") {
     el.innerHTML = pendUpdHtml();
@@ -454,7 +492,30 @@ const ACT = {
       openTo(data); toast(data.name + " approved and added to the tree."); } catch (e) { fail(e); }
   },
   reject: async t => { try { await deleteDoc(doc(db, "submissions", t.dataset.id)); toast("Submission rejected."); } catch (e) { fail(e); } },
-  role: async t => { try { await updateDoc(doc(db, "users", t.dataset.id), { role: t.dataset.r }); toast("Account updated."); renderAdmin(); } catch (e) { fail(e); } },
+  role: async t => {
+    const uid = t.dataset.id, r = t.dataset.r, sel = document.querySelector(`select[data-link="${uid}"]`), m = S.people.find(p => p.acct === uid);
+    try {
+      const b = writeBatch(db); b.update(doc(db, "users", uid), { role: r }); if (m) b.update(doc(db, "members", m.id), { isAdmin: r === "admin" }); await b.commit();
+      if (sel && sel.value && (!m || m.id !== sel.value)) await linkAccount(uid, sel.value, r);
+      toast("Account updated."); renderAdmin();
+    } catch (e) { fail(e); }
+  },
+  linkAcct: async t => {
+    const uid = t.dataset.id, sel = document.querySelector(`select[data-link="${uid}"]`), u = S.users.find(x => x.uid === uid);
+    try { await linkAccount(uid, sel.value, u ? u.role : "member"); toast(sel.value ? "Account linked to " + P(sel.value).name + "." : "Link removed."); renderAdmin(); } catch (e) { fail(e); }
+  },
+  thisIsMe: async t => {
+    const id = t.dataset.id;
+    if (isAdmin()) { try { await linkAccount(S.user.uid, id, "admin"); toast("Your account is now linked to this profile."); } catch (e) { fail(e); } return; }
+    try { await setDoc(doc(db, "links", S.user.uid), { uid: S.user.uid, memberId: id, name: S.user.name || "", phone: S.user.phone || "", createdAt: serverTimestamp() }); toast("Sent to an admin for approval."); } catch (e) { fail(e); }
+  },
+  cancelLink: async () => { try { await deleteDoc(doc(db, "links", S.user.uid)); toast("Link request cancelled."); } catch (e) { fail(e); } },
+  okLink: async t => {
+    const r = S.linkReqs.find(x => x.uid === t.dataset.id); if (!r) return;
+    if (!P(r.memberId)) { toast("That profile no longer exists. Reject the request."); return; }
+    try { const u = await getDoc(doc(db, "users", r.uid)); await linkAccount(r.uid, r.memberId, u.exists() ? u.data().role : "member"); await deleteDoc(doc(db, "links", r.uid)); toast("Link approved."); renderAdmin(); } catch (e) { fail(e); }
+  },
+  rejLink: async t => { try { await deleteDoc(doc(db, "links", t.dataset.id)); toast("Link request rejected."); renderAdmin(); } catch (e) { fail(e); } },
   resetPw: async t => {
     const pw = Array.from(crypto.getRandomValues(new Uint8Array(8)), n => "abcdefghjkmnpqrstuvwxyz23456789"[n % 31]).join("");
     try { await api("resetPassword", { uid: t.dataset.id, password: pw }); S.tempPw[t.dataset.id] = pw; toast("Password reset."); renderAdmin(); } catch (e) { fail(e); }

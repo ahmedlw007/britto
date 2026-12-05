@@ -44,6 +44,11 @@ service cloud.firestore {
       allow update: if admin();
       allow delete: if admin() || (approved() && resource.data.by == request.auth.uid);
     }
+    match /links/{uid} {
+      allow create: if approved() && uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
+      allow read: if admin() || (approved() && resource.data.uid == request.auth.uid);
+      allow delete: if admin() || (approved() && uid == request.auth.uid);
+    }
     match /submissions/{id} {
       allow create: if approved() && request.resource.data.by == request.auth.uid;
       allow read: if admin() || (approved() && resource.data.by == request.auth.uid);
