@@ -189,7 +189,8 @@ function renderProf() {
 ${linkBtn(p)}
 ${isAdmin() ? `<button class="btn pri" data-act="edit" data-id="${p.id}">Edit these details</button>` : ""}</div>
 <div><div class="hd">Spouse and siblings</div><div class="chips">${chip("Spouse", p.s)}${sibs.map(s => chip("Sibling", s.id)).join("")}</div>
-${A(p.s) ? "" : `<button class="btn" style="margin-top:8px;width:100%" data-act="addSpouse" data-id="${p.id}">+ Add spouse</button>`}</div>
+${A(p.s) ? "" : `<button class="btn" style="margin-top:8px;width:100%" data-act="addSpouse" data-id="${p.id}">+ Add spouse</button>`}
+<button class="btn" style="margin-top:8px;width:100%" data-act="addSibling" data-id="${p.id}">+ Add sibling</button></div>
 <div><div class="hd">Children</div><div class="chips">${kids.map(k => chip("Child", k.id)).join("")}</div>
 <button class="btn" style="margin-top:8px;width:100%" data-act="addChild" data-id="${p.id}">+ Add child</button></div></div>`;
   el.classList.add("open");
@@ -334,15 +335,20 @@ function renderPh() {
 const ph3 = () => [0, 1, 2].map(i => S.ph[i] || "");
 
 /* ---------- member form ---------- */
+/* Select a person in a parent list, adding them if their gender kept them out of it. */
+function pickOpt(sel, p) {
+  if (![...sel.options].some(o => o.value === p.id)) sel.insertAdjacentHTML("beforeend", `<option value="${p.id}">${esc(p.name)} (${genName(p.gen)})</option>`);
+  sel.value = p.id;
+}
 function opts(sel, list, val, none) { sel.innerHTML = `<option value="">${none}</option>` + list.map(p => `<option value="${p.id}">${esc(p.name)} (${genName(p.gen)})</option>`).join(""); sel.value = val || ""; }
 async function openForm(pre) {
   pre = pre || {}; const e = pre.edit ? P(pre.edit) : null; S.edit = e ? e.id : null; const v = e || pre;
   $("#fTitle").textContent = e ? "Edit member" : "Add a family member";
   $("#fSave").textContent = e ? "Save changes" : isAdmin() ? "Add to tree" : "Submit for approval";
-  $("#fName").value = e ? e.full || "" : ""; $("#fNick").value = e ? e.nick || "" : ""; $("#fSex").value = e ? e.sex : "M"; $("#fDob").value = e ? e.dob || "" : ""; $("#fBg").value = e ? e.bg || "" : ""; $("#fTel").value = e ? e.tel || "" : ""; $("#fLate").checked = !!(e && e.late);
-  $("#fFn").value = e && e.fn || ""; $("#fMn").value = e && e.mn || "";
+  $("#fName").value = e ? e.full || "" : ""; $("#fNick").value = e ? e.nick || "" : ""; $("#fSex").value = e ? e.sex : v.sex || "M"; $("#fDob").value = e ? e.dob || "" : ""; $("#fBg").value = e ? e.bg || "" : ""; $("#fTel").value = e ? e.tel || "" : ""; $("#fLate").checked = !!(e && e.late);
+  $("#fFn").value = (e ? e.fn : v.fn) || ""; $("#fMn").value = (e ? e.mn : v.mn) || "";
   const others = S.people.filter(p => p.id !== S.edit);
-  opts($("#fF"), others.filter(p => p.sex === "M"), v.f, "Not in the tree"); opts($("#fM"), others.filter(p => p.sex === "F"), v.m, "Not in the tree");
+  opts($("#fF"), others.filter(p => p.sex === "M" || p.id === v.f), v.f, "Not in the tree"); opts($("#fM"), others.filter(p => p.sex === "F" || p.id === v.m), v.m, "Not in the tree");
   opts($("#fS"), others.filter(p => !A(p.s) || p.s === S.edit), v.s, "None / not in the tree");
   $("#fGen").innerHTML = Array.from({ length: Math.max(12, maxGen() + 2) }, (_, i) => `<option value="${i + 1}">${genName(i + 1)}</option>`).join(""); $("#fGen").value = e ? e.gen : v.gen || maxGen();
   S.phFor = "form"; S.ph = e ? (await loadPhotos(e.id)).slice(0, 3) : []; renderPh();
@@ -361,7 +367,7 @@ function verify() {
   const g = $("#fGen"); g.disabled = d.linked; if (d.linked) g.value = d.gen;
   $("#fGenH").textContent = d.linked ? "Set automatically from the linked father, mother or spouse." : "No relative linked, so choose the generation. Earlier generations show as blank boxes until someone fills them.";
   const place = genName(d.gen) + (d.linked ? "" : " (not linked to anyone yet)");
-  $("#verify").innerHTML = [["Placed in", place], ["Nickname", d.nick || "None"], ["Father", pn(d.f, d.fn)], ["Mother", pn(d.m, d.mn)], ["Spouse", d.s ? nm(d.s) : "None"], ["Siblings", sibs.length ? sibs.map(s => s.name).join(", ") : "None found"], ["Photos", ph3().filter(Boolean).length + " of 3"], ["Status", d.late ? "Late member" : "Living"]]
+  $("#verify").innerHTML = [["Placed in", place], ["Nickname", d.nick || "None"], ["Gender", d.sex === "F" ? "Female" : "Male"], ["Father", pn(d.f, d.fn)], ["Mother", pn(d.m, d.mn)], ["Spouse", d.s ? nm(d.s) : "None"], ["Siblings", sibs.length ? sibs.map(s => s.name).join(", ") : "None found"], ["Photos", ph3().filter(Boolean).length + " of 3"], ["Status", d.late ? "Late member" : "Living"]]
     .map(r => `<div class="row"><span>${r[0]}</span><span>${esc(r[1])}</span></div>`).join("");
 }
 function cascade(batch, id, gen, spouseId) {
@@ -466,7 +472,8 @@ const ACT = {
   collapse: () => { S.open = {}; renderTree(); },
   add: () => openForm(),
   addChild: t => { const p = P(t.dataset.id); openForm(p.sex === "M" ? { f: p.id, m: p.s } : { m: p.id, f: p.s }); },
-  addSpouse: t => openForm({ s: t.dataset.id }),
+  addSpouse: t => { const p = P(t.dataset.id); openForm({ s: p.id, sex: p.sex === "M" ? "F" : "M" }); },
+  addSibling: t => { const p = P(t.dataset.id); openForm({ f: p.f, m: p.m, fn: p.fn, mn: p.mn, gen: p.gen }); },
   edit: t => openForm({ edit: t.dataset.id }),
   closeForm: () => $("#formM").classList.remove("open"),
   delMember: async t => {
@@ -538,8 +545,8 @@ document.addEventListener("change", e => { const t = e.target; if (t.dataset && 
 $("#mForm").addEventListener("submit", submitForm);
 $("#mForm").addEventListener("input", e => {
   const id = e.target.id;
-  if (id === "fF" && !$("#fM").value) { const f = A($("#fF").value); if (f && A(f.s)) $("#fM").value = f.s; }
-  if (id === "fM" && !$("#fF").value) { const m = A($("#fM").value); if (m && A(m.s)) $("#fF").value = m.s; }
+  if (id === "fF" && !$("#fM").value) { const f = A($("#fF").value); if (f && A(f.s)) pickOpt($("#fM"), A(f.s)); }
+  if (id === "fM" && !$("#fF").value) { const m = A($("#fM").value); if (m && A(m.s)) pickOpt($("#fF"), A(m.s)); }
   verify();
 });
 
