@@ -14,7 +14,7 @@ try {
 
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
 const DOMAIN = "@britto.local";
-const FIELDS = ["name", "nick", "sex", "gen", "f", "m", "s", "fn", "mn", "dob", "bg", "tel", "late"];
+const FIELDS = ["name", "nick", "sex", "gen", "f", "m", "s", "fn", "mn", "dob", "bg", "tel", "late", "bio"];
 const STG = ["Childhood", "Youth", "Recent"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -181,11 +181,13 @@ function renderProf() {
 <div><div class="hd">Parents</div><div class="chips">${pchip("Father", p.f, p.fn)}${pchip("Mother", p.m, p.mn)}</div></div>
 <div class="card me"><div style="display:flex;gap:12px;align-items:center"><div class="av">${face ? `<img src="${esc(face)}" alt="Photo of ${esc(p.name)}">` : esc(initials(shown(p)))}</div>
 <div><div style="font-size:11.5px;font-weight:600;color:var(--ac)">${genName(p.gen)}</div><h2 style="font-size:19px">${esc(p.name)} ${p.isAdmin ? '<span class="atag">Admin</span>' : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
+${p.bio ? `<div class="bio${outside(p) ? " wed" : ""}"><p>${esc(p.bio)}</p></div>` : ""}
 <div><div class="row"><span>Nickname</span><span>${esc(p.nick || "Not added")}</span></div><div class="row"><span>Father</span><span>${esc(pn(p.f, p.fn))}</span></div><div class="row"><span>Mother</span><span>${esc(pn(p.m, p.mn))}</span></div>
 <div class="row"><span>Date of birth</span><span>${fmt(p.dob)}</span></div><div class="row"><span>Blood group</span><span>${esc(p.bg || "Unknown")}</span></div>
 <div class="row"><span>Contact no.</span><span>${esc(p.tel || "Not added")}</span></div></div>
 <div class="stg">${STG.map((n, i) => ph[i] ? `<figure><div class="ph"><img src="${esc(ph[i])}" alt="${n} photo"></div>${n}</figure>` : "").join("")}</div>
 <button class="btn" data-act="photos" data-id="${p.id}">Add or change photos</button>
+${p.acct === S.user.uid ? `<button class="btn" data-act="bio" data-id="${p.id}">${p.bio ? "Edit your bio" : "Write your bio"}</button>` : isAdmin() ? `<button class="btn" data-act="bio" data-id="${p.id}">${p.bio ? "Edit bio" : "Add a bio"}</button>` : ""}
 ${linkBtn(p)}
 ${isAdmin() ? `<button class="btn pri" data-act="edit" data-id="${p.id}">Edit these details</button>` : ""}</div>
 <div><div class="hd">Spouse and siblings</div><div class="chips">${chip("Spouse", p.s)}${sibs.map(s => chip("Sibling", s.id)).join("")}</div>
@@ -297,6 +299,12 @@ function linkBtn(p) {
   if (S.myLink) return S.myLink.memberId === p.id ? `<p class="mut" style="font-size:12.5px">Your request to link your account to this profile is waiting for admin approval.</p><button class="btn" data-act="cancelLink">Cancel request</button>` : "";
   return p.acct ? "" : `<button class="btn" data-act="thisIsMe" data-id="${p.id}">This is me</button>`;
 }
+async function saveBio(text) {
+  try { await updateDoc(doc(db, "members", S.bioId), { bio: text }); $("#bioDlg").classList.remove("open"); toast(text ? "Bio saved." : "Bio removed."); }
+  catch (e) { $("#bioErr").textContent = e && e.code === "permission-denied" ? "You can only change the bio of your own linked profile." : (e.message || "Something went wrong."); }
+}
+$("#bioForm").addEventListener("submit", e => { e.preventDefault(); saveBio($("#bioText").value.trim().slice(0, 300)); });
+$("#bioText").addEventListener("input", () => { $("#bioCount").textContent = $("#bioText").value.length + " / 300"; });
 function ask(title, body, label, fn) { $("#confT").textContent = title; $("#confB").textContent = body; $("#confYes").textContent = label; S.confFn = fn; $("#confDlg").classList.add("open"); $("#confYes").focus(); }
 
 /* ---------- pinned updates ---------- */
@@ -346,7 +354,7 @@ async function openForm(pre) {
   $("#fTitle").textContent = e ? "Edit member" : "Add a family member";
   $("#fSave").textContent = e ? "Save changes" : isAdmin() ? "Add to tree" : "Submit for approval";
   $("#fName").value = e ? e.full || "" : ""; $("#fNick").value = e ? e.nick || "" : ""; $("#fSex").value = e ? e.sex : v.sex || "M"; $("#fDob").value = e ? e.dob || "" : ""; $("#fBg").value = e ? e.bg || "" : ""; $("#fTel").value = e ? e.tel || "" : ""; $("#fLate").checked = !!(e && e.late);
-  $("#fFn").value = (e ? e.fn : v.fn) || ""; $("#fMn").value = (e ? e.mn : v.mn) || "";
+  $("#fBio").value = e ? e.bio || "" : ""; $("#fFn").value = (e ? e.fn : v.fn) || ""; $("#fMn").value = (e ? e.mn : v.mn) || "";
   const others = S.people.filter(p => p.id !== S.edit);
   opts($("#fF"), others.filter(p => p.sex === "M" || p.id === v.f), v.f, "Not in the tree"); opts($("#fM"), others.filter(p => p.sex === "F" || p.id === v.m), v.m, "Not in the tree");
   opts($("#fS"), others.filter(p => !A(p.s) || p.s === S.edit), v.s, "None / not in the tree");
@@ -356,7 +364,7 @@ async function openForm(pre) {
   $("#fErr").textContent = ""; verify(); $("#formM").classList.add("open"); $("#fName").focus();
 }
 function formVals() {
-  const d = { name: $("#fName").value.trim(), nick: $("#fNick").value.trim(), sex: $("#fSex").value, f: $("#fF").value, m: $("#fM").value, s: $("#fS").value, dob: $("#fDob").value, bg: $("#fBg").value, tel: $("#fTel").value.trim(), late: $("#fLate").checked };
+  const d = { name: $("#fName").value.trim(), nick: $("#fNick").value.trim(), sex: $("#fSex").value, f: $("#fF").value, m: $("#fM").value, s: $("#fS").value, dob: $("#fDob").value, bg: $("#fBg").value, tel: $("#fTel").value.trim(), late: $("#fLate").checked, bio: $("#fBio").value.trim().slice(0, 300) };
   d.fn = d.f ? "" : $("#fFn").value.trim(); d.mn = d.m ? "" : $("#fMn").value.trim();
   d.linked = !!(d.f || d.m || d.s);
   d.gen = d.f ? P(d.f).gen + 1 : d.m ? P(d.m).gen + 1 : d.s ? P(d.s).gen : +$("#fGen").value || 1;
@@ -482,6 +490,14 @@ const ACT = {
     if (!S.delArm) { S.delArm = true; t.textContent = "Tap again to delete " + p.name + " permanently"; return; }
     try { const b = writeBatch(db); b.delete(doc(db, "members", p.id)); b.delete(doc(db, "photos", p.id)); const sp = P(p.s); if (sp && sp.s === p.id) b.update(doc(db, "members", sp.id), { s: "" }); await b.commit(); S.sel = null; $("#formM").classList.remove("open"); toast(p.name + " was deleted."); } catch (e) { fail(e); }
   },
+  bio: t => {
+    const p = P(t.dataset.id); S.bioId = p.id; const mine = p.acct === S.user.uid;
+    $("#bioT").textContent = mine ? "Your bio" : "Bio of " + shown(p); $("#bioL").textContent = mine ? "A few words about yourself" : "A few words about " + shown(p); $("#bioText").value = p.bio || ""; $("#bioErr").textContent = "";
+    $("#bioDel").hidden = !p.bio; $("#bioCount").textContent = (p.bio || "").length + " / 300";
+    $("#bioDlg").classList.add("open"); $("#bioText").focus();
+  },
+  closeBio: () => $("#bioDlg").classList.remove("open"),
+  clearBio: () => ask("Remove this bio?", "The text will be deleted. This can't be undone.", "Remove", () => saveBio("")),
   photos: async t => { const p = P(t.dataset.id); S.phId = p.id; S.phFor = "modal"; S.ph = (await loadPhotos(p.id)).slice(0, 3); $("#phTitle").textContent = "Photos of " + p.name; renderPh(); $("#phM").classList.add("open"); },
   delPh: t => { S.ph[+t.dataset.i] = ""; renderPh(); if (S.phFor === "form") verify(); },
   closePh: () => $("#phM").classList.remove("open"),

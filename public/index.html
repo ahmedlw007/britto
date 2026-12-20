@@ -275,6 +275,7 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 <label class="fl">Blood group<select id="fBg"><option value="">Unknown</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select></label>
 <label class="fl">Contact no.<input id="fTel" type="tel" placeholder="01XXX XXXXXX"></label>
 </div>
+<label class="fl">Bio (optional, up to 300 characters)<textarea id="fBio" maxlength="300" rows="3" placeholder="A few words about this person"></textarea></label>
 <label class="chk"><input id="fLate" type="checkbox">Late member (deceased)</label>
 <div><div class="hd">Photos (optional, up to three life stages)</div><div id="fPhSlots"></div></div>
 <div><div class="hd">Check before saving</div><div id="verify"></div></div>
@@ -319,6 +320,19 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 <label class="fl">Keep it pinned for<select id="pinFor"><option value="86400000">1 day</option><option value="259200000">3 days</option><option value="604800000" selected>1 week</option><option value="1209600000">2 weeks</option><option value="2592000000">1 month</option><option value="0">Until I unpin it</option></select></label>
 <div class="two"><button class="btn" data-act="closePinDlg">Cancel</button><button class="btn pri" data-act="doPin">Pin update</button></div>
 </div></div>
+<div class="modal" id="bioDlg"><form class="sheet" id="bioForm">
+<div class="sbx"><h2 style="font-size:19px" id="bioT">Your bio</h2><button class="ib" type="button" data-act="closeBio" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<label class="fl"><span id="bioL">A few words about yourself</span><textarea id="bioText" maxlength="300" rows="4" placeholder="Where you live, what you do, what you love"></textarea></label>
+<div class="sbx"><span class="mut" id="bioCount" style="font-size:12px">0 / 300</span><button class="btn" type="button" id="bioDel" data-act="clearBio">Remove bio</button></div>
+<div class="err" id="bioErr" role="alert"></div>
+<div class="two"><button class="btn" type="button" data-act="closeBio">Cancel</button><button class="btn pri" type="submit">Save bio</button></div>
+</form></div>
+<style>
+.bio{position:relative;margin-top:6px;border-radius:12px;padding:10px 12px;background:var(--kin)}
+.bio.wed{background:var(--wed)}
+.bio::before{content:"";position:absolute;top:-7px;left:20px;width:14px;height:14px;background:inherit;transform:rotate(45deg);border-radius:2px}
+.bio p{position:relative;font-size:13.5px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}
+</style>
 <div class="modal" id="confDlg" role="alertdialog" aria-labelledby="confT" aria-describedby="confB"><div class="sheet">
 <h2 id="confT" style="font-size:19px"></h2>
 <p class="mut" id="confB"></p>

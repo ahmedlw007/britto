@@ -28,7 +28,10 @@ service cloud.firestore {
       allow read: if approved();
       allow create, delete: if admin();
       allow update: if admin()
-        || (approved() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['thumb']));
+        || (approved() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['thumb']))
+        || (approved() && resource.data.acct == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['bio'])
+            && request.resource.data.bio is string && request.resource.data.bio.size() <= 300);
     }
     match /photos/{id} {
       allow read, create, update: if approved();
