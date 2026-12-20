@@ -179,17 +179,14 @@ function renderProf() {
   const sibs = sibsOf(p.f, p.m, p.id), kids = kidsOf(p, A(p.s)), ph = S.cache[p.id] || [], face = latest(ph) || p.thumb;
   el.innerHTML = `<div class="pbox"><div class="sbx"><span class="hd" style="margin:0">Member details</span><button class="ib" id="profClose" data-act="closeProf" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div><div class="hd">Parents</div><div class="chips">${pchip("Father", p.f, p.fn)}${pchip("Mother", p.m, p.mn)}</div></div>
-<div class="card me"><div style="display:flex;gap:12px;align-items:center"><div class="av">${face ? `<img src="${esc(face)}" alt="Photo of ${esc(p.name)}">` : esc(initials(shown(p)))}</div>
-<div><div style="font-size:11.5px;font-weight:600;color:var(--ac)">${genName(p.gen)}</div><h2 style="font-size:19px">${esc(p.name)} ${p.isAdmin ? '<span class="atag">Admin</span>' : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
+<div class="card me">${dotsMenu(p)}<div style="display:flex;gap:12px;align-items:center;padding-right:44px"><div class="av">${face ? `<img src="${esc(face)}" alt="Photo of ${esc(p.name)}">` : esc(initials(shown(p)))}</div>
+<div style="min-width:0"><div style="font-size:11.5px;font-weight:600;color:var(--ac)">${genName(p.gen)}</div><h2 style="font-size:19px;overflow-wrap:anywhere">${esc(shown(p))} ${p.isAdmin ? '<span class="atag">Admin</span>' : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
 ${p.bio ? `<div class="bio${outside(p) ? " wed" : ""}"><p>${esc(p.bio)}</p></div>` : ""}
-<div><div class="row"><span>Nickname</span><span>${esc(p.nick || "Not added")}</span></div><div class="row"><span>Father</span><span>${esc(pn(p.f, p.fn))}</span></div><div class="row"><span>Mother</span><span>${esc(pn(p.m, p.mn))}</span></div>
+<div><div class="row"><span>Full name</span><span>${esc(p.full || "Not added")}</span></div><div class="row"><span>Father</span><span>${esc(pn(p.f, p.fn))}</span></div><div class="row"><span>Mother</span><span>${esc(pn(p.m, p.mn))}</span></div>
 <div class="row"><span>Date of birth</span><span>${fmt(p.dob)}</span></div><div class="row"><span>Blood group</span><span>${esc(p.bg || "Unknown")}</span></div>
 <div class="row"><span>Contact no.</span><span>${esc(p.tel || "Not added")}</span></div></div>
 <div class="stg">${STG.map((n, i) => ph[i] ? `<figure><div class="ph"><img src="${esc(ph[i])}" alt="${n} photo"></div>${n}</figure>` : "").join("")}</div>
-<button class="btn" data-act="photos" data-id="${p.id}">Add or change photos</button>
-${p.acct === S.user.uid ? `<button class="btn" data-act="bio" data-id="${p.id}">${p.bio ? "Edit your bio" : "Write your bio"}</button>` : isAdmin() ? `<button class="btn" data-act="bio" data-id="${p.id}">${p.bio ? "Edit bio" : "Add a bio"}</button>` : ""}
-${linkBtn(p)}
-${isAdmin() ? `<button class="btn pri" data-act="edit" data-id="${p.id}">Edit these details</button>` : ""}</div>
+${linkNote(p)}</div>
 <div><div class="hd">Spouse and siblings</div><div class="chips">${chip("Spouse", p.s)}${sibs.map(s => chip("Sibling", s.id)).join("")}</div>
 ${A(p.s) ? "" : `<button class="btn" style="margin-top:8px;width:100%" data-act="addSpouse" data-id="${p.id}">+ Add spouse</button>`}
 <button class="btn" style="margin-top:8px;width:100%" data-act="addSibling" data-id="${p.id}">+ Add sibling</button></div>
@@ -223,6 +220,7 @@ $("#treeCard").addEventListener("wheel", e => { if (!e.ctrlKey || mobile()) retu
 $("#prof").addEventListener("click", e => { if (e.target.id === "prof") ACT.closeProf(); });
 addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
+  if (document.querySelector(".dm:not([hidden])")) { closeDots(); return; }
   const m = [...document.querySelectorAll(".modal.open")].pop();
   if (m) m.classList.remove("open"); else if ($("#prof").classList.contains("open")) ACT.closeProf(); else menu(false);
 });
@@ -294,10 +292,18 @@ async function linkAccount(uid, memberId, role) {
 function linkOpts(sel) {
   return `<option value="">Not linked</option>` + S.people.slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(p.name)} (${genName(p.gen)})</option>`).join("");
 }
-function linkBtn(p) {
-  if (S.people.some(x => x.acct === S.user.uid)) return "";
-  if (S.myLink) return S.myLink.memberId === p.id ? `<p class="mut" style="font-size:12.5px">Your request to link your account to this profile is waiting for admin approval.</p><button class="btn" data-act="cancelLink">Cancel request</button>` : "";
-  return p.acct ? "" : `<button class="btn" data-act="thisIsMe" data-id="${p.id}">This is me</button>`;
+const canClaim = p => !S.people.some(x => x.acct === S.user.uid) && !S.myLink && !p.acct;
+function linkNote(p) {
+  return S.myLink && S.myLink.memberId === p.id && !S.people.some(x => x.acct === S.user.uid) ? `<p class="mut" style="font-size:12.5px">Your request to link your account to this profile is waiting for admin approval.</p><button class="btn" data-act="cancelLink">Cancel request</button>` : "";
+}
+/* Three-dot menu on the details card: everything you can do to this profile. */
+function dotsMenu(p) {
+  const mine = p.acct === S.user.uid, items = [];
+  if (isAdmin()) items.push(`<button role="menuitem" data-act="edit" data-id="${p.id}">Edit details</button>`);
+  if (mine || isAdmin()) items.push(`<button role="menuitem" data-act="bio" data-id="${p.id}">${p.bio ? (mine ? "Edit your bio" : "Edit bio") : (mine ? "Add your bio" : "Add bio")}</button>`);
+  items.push(`<button role="menuitem" data-act="photos" data-id="${p.id}">Add or change photos</button>`);
+  if (canClaim(p)) items.push(`<button role="menuitem" data-act="thisIsMe" data-id="${p.id}">This is me</button>`);
+  return `<div class="dots"><button class="ib dbtn" data-act="dots" aria-label="More options for ${esc(shown(p))}" aria-haspopup="menu" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button><div class="dm" role="menu" hidden>${items.join("")}</div></div>`;
 }
 async function saveBio(text) {
   try { await updateDoc(doc(db, "members", S.bioId), { bio: text }); $("#bioDlg").classList.remove("open"); toast(text ? "Bio saved." : "Bio removed."); }
@@ -305,6 +311,8 @@ async function saveBio(text) {
 }
 $("#bioForm").addEventListener("submit", e => { e.preventDefault(); saveBio($("#bioText").value.trim().slice(0, 300)); });
 $("#bioText").addEventListener("input", () => { $("#bioCount").textContent = $("#bioText").value.length + " / 300"; });
+function closeDots() { document.querySelectorAll(".dm").forEach(m => { m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false"); }); }
+document.addEventListener("click", e => { if (!e.target.closest(".dots") || e.target.closest(".dm [data-act]")) closeDots(); }, true);
 function ask(title, body, label, fn) { $("#confT").textContent = title; $("#confB").textContent = body; $("#confYes").textContent = label; S.confFn = fn; $("#confDlg").classList.add("open"); $("#confYes").focus(); }
 
 /* ---------- pinned updates ---------- */
@@ -498,6 +506,7 @@ const ACT = {
   },
   closeBio: () => $("#bioDlg").classList.remove("open"),
   clearBio: () => ask("Remove this bio?", "The text will be deleted. This can't be undone.", "Remove", () => saveBio("")),
+  dots: t => { const m = t.nextElementSibling, open = m.hidden; closeDots(); if (open) { m.hidden = false; t.setAttribute("aria-expanded", "true"); m.querySelector("button").focus(); } },
   photos: async t => { const p = P(t.dataset.id); S.phId = p.id; S.phFor = "modal"; S.ph = (await loadPhotos(p.id)).slice(0, 3); $("#phTitle").textContent = "Photos of " + p.name; renderPh(); $("#phM").classList.add("open"); },
   delPh: t => { S.ph[+t.dataset.i] = ""; renderPh(); if (S.phFor === "form") verify(); },
   closePh: () => $("#phM").classList.remove("open"),
