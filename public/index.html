@@ -152,24 +152,24 @@ main{display:flex;gap:16px;align-items:flex-start}
 @media (max-width:760px){.xc,.zm{display:none!important}.tbar{margin-bottom:12px}.tbar.nopin{display:none}}
 .t ul{margin:0;padding:0}
 .t li{list-style:none;position:relative;display:flex;flex-direction:column}
-.u{display:flex;gap:4px}
+.u{display:flex;gap:8px}
 .p{position:relative;width:104px;padding:8px 6px;border:1.5px solid var(--bd);border-radius:12px;background:var(--card);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center}
 .p .pf{width:64px;height:64px;border-radius:10px;background:var(--acbg);color:var(--ac);font-weight:600;font-size:18px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
 .p .pf img{width:100%;height:100%;object-fit:cover}
 .p b{flex-shrink:0;width:100%;font-size:12.5px;line-height:16px;max-height:32px;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .p .rel{flex-shrink:0;font-size:10.5px;line-height:13px;font-weight:600;color:var(--mut)}
-.p .ab{position:absolute;top:5px;left:5px;width:18px;height:18px;border-radius:5px;background:linear-gradient(135deg,#2B4FD8 0%,#0E2A8C 100%);color:#fff;font-size:10.5px;font-weight:700;line-height:18px;text-align:center}
+.p .ab{position:absolute;top:-6px;left:-6px;z-index:1;width:18px;height:18px;border-radius:5px;box-shadow:0 0 0 2px var(--card);background:linear-gradient(135deg,#2B4FD8 0%,#0E2A8C 100%);color:#fff;font-size:10.5px;font-weight:700;line-height:18px;text-align:center}
 .atag{display:inline-block;vertical-align:middle;font-size:11px;font-weight:700;line-height:16px;padding:2px 8px;border-radius:6px;background:linear-gradient(135deg,#2B4FD8 0%,#0E2A8C 100%);color:#fff}
 .lnk{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}.lnk .fl{flex:1 1 200px}
 .p .yr{flex-shrink:0;font-size:11px;line-height:14px;color:var(--mut)}
-.p .lb{position:absolute;top:5px;right:5px;width:18px;height:18px;border-radius:50%;background:var(--ashink);font-size:10.5px;font-weight:700;line-height:18px;text-align:center}
+.p .lb{position:absolute;top:-6px;right:-6px;z-index:1;width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 2px var(--card);background:var(--ashink);font-size:10.5px;font-weight:700;line-height:18px;text-align:center}
 .p.on{background:var(--acbg);outline:2px solid var(--ink);outline-offset:2px}
 .p.late{background:var(--ash);border-color:var(--ash);color:var(--ashink)}.p.late span{color:var(--ashink)}.p.late .pf{background:var(--bg);color:var(--ashink)}.p.late .lb{color:var(--card)}.p.late .pf img{filter:grayscale(1)}
 .t .p.kin{background:var(--kin);border:2px solid var(--kinb)}.t .p.wed{background:var(--wed);border:2px solid var(--wedb)}
 .t .p.kin .pf,.t .p.wed .pf{background:var(--pfill);color:var(--ink)}
 .t .p.late{background:var(--ash)}.t .p.late.kin{border-color:var(--kinline)}.t .p.late.wed{border-color:var(--wedline)}.t .p.late .pf{background:var(--bg);color:var(--ashink)}
 .p.blank{border-style:dashed;background:none;color:var(--mut)}.p.blank .pf{background:none;border:1.5px dashed var(--bd)}
-.cp{display:flex;flex-direction:column;align-items:center}.cp.bx{background:var(--cpbg);border-radius:14px;padding:8px 8px 2px}
+.cp{display:flex;flex-direction:column;align-items:center}.cp.bx{background:var(--cpbg);border-radius:14px;padding:10px 10px 2px}
 .tg{min-height:30px;padding:0 10px;border:0;background:none;font-size:12px;font-weight:600;color:var(--ac2)}
 #genCol{display:none}
 @media (min-width:761px){
@@ -200,7 +200,7 @@ main{display:flex;gap:16px;align-items:flex-start}
 .t ul.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .t ul.g2>li,.t ul.g2>li:first-child{padding-top:0;min-width:0}
 .t ul.g2>li.wide{grid-column:1/-1}
-.t ul.g2>li:not(.wide)>.cp{align-self:stretch}.t ul.g2>li:not(.wide)>.cp>.u{flex-direction:column;width:100%}
+.t ul.g2>li:not(.wide)>.cp{align-self:stretch}.t ul.g2>li:not(.wide)>.cp>.u{flex-direction:column;width:100%;gap:10px}
 .t ul.g2>li:not(.wide) .p{width:100%}
 #gens,#genNote{display:none!important}
 .cp{align-self:flex-start}.tg{min-height:36px}
