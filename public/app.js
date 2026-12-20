@@ -28,8 +28,8 @@ const P = id => id ? S.people.find(p => p.id === id) : null;
 const A = P;
 const isAdmin = () => S.user && S.user.role === "admin";
 const fmt = d => { if (!d) return "Not added"; const a = d.split("-"); return +a[2] + " " + MON[a[1] - 1] + " " + a[0]; };
-const nm = id => A(id) ? A(id).name : "Not added yet";
-const pn = (id, t) => A(id) ? A(id).name : t ? t + " (not in the tree)" : "Not added yet";
+const nm = id => A(id) ? shown(A(id)) : "Not added yet";
+const pn = (id, t) => A(id) ? shown(A(id)) : t ? t + " (not in the tree)" : "Not added yet";
 const latest = a => { a = a || []; return a[2] || a[1] || a[0] || ""; };
 const kidsOf = (a, b) => S.people.filter(p => [p.f, p.m].some(x => x && (x === a.id || (b && x === b.id)))).sort((x, y) => (x.dob || "9").localeCompare(y.dob || "9") || String(x.name).localeCompare(String(y.name)));
 const byDob = (x, y) => (x.dob || "9").localeCompare(y.dob || "9") || String(x.name).localeCompare(String(y.name));
@@ -130,10 +130,12 @@ onAuthStateChanged(auth, user => {
 });
 
 /* ---------- tree ---------- */
-const shown = p => p.nick || p.name;
+function shown(p) { return p.nick || p.name; }
+/* For pickers: the nickname, plus the full name when two people share that nickname. */
+function pickLabel(p) { const n = shown(p), dup = S.people.some(q => q.id !== p.id && shown(q) === n); return (dup && p.full && p.full !== n ? n + " · " + p.full : n) + " (" + genName(p.gen) + ")"; }
 const initials = s => String(s).split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
 const relOf = p => hasPar(p) ? (p.sex === "F" ? "Daughter" : "Son") : "";
-function pill(p, rel) { return `<button data-gen="${p.gen}" class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(p.name)}${rel ? ", " + rel : ""}${p.isAdmin ? ", admin" : ""}${p.late ? " (late)" : ""}">${p.isAdmin ? '<span class="ab" aria-hidden="true">A</span>' : ""}${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}${rel == null ? "" : `<span class="rel">${rel || "&nbsp;"}</span>`}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
+function pill(p, rel) { return `<button data-gen="${p.gen}" class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(shown(p))}${rel ? ", " + rel : ""}${p.isAdmin ? ", admin" : ""}${p.late ? " (late)" : ""}">${p.isAdmin ? '<span class="ab" aria-hidden="true">A</span>' : ""}${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}${rel == null ? "" : `<span class="rel">${rel || "&nbsp;"}</span>`}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
 function unit(id, seen) {
   const a = A(id); if (!a || seen[id]) return ""; seen[id] = 1; const b = A(a.s) || partners(a).find(x => !seen[x.id] && outside(x)); if (b) seen[b.id] = 1; const k = kidsOf(a, b), o = !!S.open[id];
   return `<li${o && k.length ? ' class="wide"' : ""}><div class="cp${b || k.length ? " bx" : ""}"><div class="u">${pill(a, relOf(a))}${b ? pill(b, "Married to") : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}" aria-label="${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}">${k.length} ${k.length > 1 ? "children" : "child"} ${arrow(o)}</button></div>` + (o ? `<ul${k.length > 2 ? ' class="g2"' : ""}>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "</div>") + `</li>`;
@@ -171,7 +173,7 @@ function renderGens() {
   const h = gs.map(g => { const ps = S.people.filter(p => p.gen === g && !outside(p)), l = ps.filter(p => p.late).length; return `<button class="gen" data-act="genPop" data-g="${g}" aria-label="Show members of ${genName(g)}"><b>${genName(g)}</b><span>Members <i>${ps.length}</i> · Late <i>${l}</i></span></button>`; }).join("");
   $("#gens").innerHTML = h; $("#genCol").innerHTML = h;
 }
-const chip = (role, id) => A(id) ? `<button class="c" data-act="sel" data-id="${id}"><span>${role}</span><b>${esc(A(id).name)}${A(id).late ? " (late)" : ""}</b></button>` : `<div class="c"><span>${role}</span><b>Not added yet</b></div>`;
+const chip = (role, id) => A(id) ? `<button class="c" data-act="sel" data-id="${id}"><span>${role}</span><b>${esc(shown(A(id)))}${A(id).late ? " (late)" : ""}</b></button>` : `<div class="c"><span>${role}</span><b>Not added yet</b></div>`;
 const pchip = (role, id, t) => !A(id) && t ? `<div class="c"><span>${role} · not in the tree</span><b>${esc(t)}</b></div>` : chip(role, id);
 function renderProf() {
   const el = $("#prof"), p = A(S.sel);
@@ -179,7 +181,7 @@ function renderProf() {
   const sibs = sibsOf(p.f, p.m, p.id), kids = kidsOf(p, A(p.s)), ph = S.cache[p.id] || [], face = latest(ph) || p.thumb;
   el.innerHTML = `<div class="pbox"><div class="sbx"><span class="hd" style="margin:0">Member details</span><button class="ib" id="profClose" data-act="closeProf" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div><div class="hd">Parents</div><div class="chips">${pchip("Father", p.f, p.fn)}${pchip("Mother", p.m, p.mn)}</div></div>
-<div class="card me">${dotsMenu(p)}<div style="display:flex;gap:12px;align-items:center;padding-right:44px"><div class="av">${face ? `<img src="${esc(face)}" alt="Photo of ${esc(p.name)}">` : esc(initials(shown(p)))}</div>
+<div class="card me">${dotsMenu(p)}<div style="display:flex;gap:12px;align-items:center;padding-right:44px"><div class="av">${face ? `<img src="${esc(face)}" alt="Photo of ${esc(shown(p))}">` : esc(initials(shown(p)))}</div>
 <div style="min-width:0"><div style="font-size:11.5px;font-weight:600;color:var(--ac)">${genName(p.gen)}</div><h2 style="font-size:19px;overflow-wrap:anywhere">${esc(shown(p))} ${p.isAdmin ? '<span class="atag">Admin</span>' : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
 ${p.bio ? `<div class="bio${outside(p) ? " wed" : ""}"><p>${esc(p.bio)}</p></div>` : ""}
 <div><div class="row"><span>Full name</span><span>${esc(p.full || "Not added")}</span></div><div class="row"><span>Father</span><span>${esc(pn(p.f, p.fn))}</span></div><div class="row"><span>Mother</span><span>${esc(pn(p.m, p.mn))}</span></div>
@@ -197,7 +199,8 @@ ${A(p.s) ? "" : `<button class="btn" style="margin-top:8px;width:100%" data-act=
 }
 function renderHead() {
   if (!S.user) return;
-  $("#who").textContent = "Signed in as " + (S.user.name || S.user.phone) + " (" + S.user.role + ")";
+  const myM = S.people.find(p => p.acct === S.user.uid) || memberFor(S.user.phone, S.user.name);
+  $("#who").textContent = "Signed in as " + (myM ? shown(myM) : S.user.name || S.user.phone) + " (" + S.user.role + ")";
   const b = $("#apprBtn"); b.hidden = !isAdmin(); b.textContent = "Admin (" + adminCount() + ")";
   const n = $("#note"); n.hidden = isAdmin() || !S.subs.length; n.textContent = S.subs.length + " of your additions are waiting for admin approval and are not in the tree yet.";
 }
@@ -229,7 +232,7 @@ addEventListener("keydown", e => {
 function renderSide() {
   if (!S.user) return;
   const u = S.user, linked = S.people.find(p => p.acct === u.uid), me = linked || memberFor(u.phone, u.name), face = me && me.thumb;
-  $("#sbMe").innerHTML = `<div class="av">${face ? `<img src="${esc(face)}" alt="">` : esc(initials(u.name || u.phone || "?"))}</div><div><b>${esc(u.name || "No name")}</b><span>${esc(u.phone || "")} · ${esc(u.role)}${me ? " · " + genName(me.gen) : ""}</span>${linked ? "" : `<span style="display:block;margin-top:4px">${S.myLink ? "Your link to the tree is waiting for approval." : "Not linked to the tree yet. Open your own tile and tap This is me."}</span>`}</div>`;
+  $("#sbMe").innerHTML = `<div class="av">${face ? `<img src="${esc(face)}" alt="">` : esc(initials(u.name || u.phone || "?"))}</div><div><b>${esc(me ? shown(me) : u.name || "No name")}</b><span>${esc(u.phone || "")} · ${esc(u.role)}${me ? " · " + genName(me.gen) : ""}</span>${linked ? "" : `<span style="display:block;margin-top:4px">${S.myLink ? "Your link to the tree is waiting for approval." : "Not linked to the tree yet. Open your own tile and tap This is me."}</span>`}</div>`;
   const a = $("#sbAdmin"); a.hidden = !isAdmin(); a.textContent = "Admin actions (" + adminCount() + ")";
   const gs = S.people.length ? Array.from({ length: maxGen() }, (_, i) => i + 1).filter(g => S.people.some(p => p.gen === g)) : [];
   $("#sbGens").innerHTML = gs.map(g => {
@@ -253,7 +256,7 @@ function when(ms) {
   const d = new Date(ms); return d.getDate() + " " + MON[d.getMonth()] + " " + d.getFullYear();
 }
 const adminCount = () => S.subs.length + S.pendUsers.length + S.updPend.length + S.linkReqs.length;
-const updCard = (x, extra) => `<div class="upd"><div class="h"><b>${esc(x.byName || "Family member")}</b><span>${when(x.at)}</span></div><p>${esc(x.text)}</p>${extra}</div>`;
+const updCard = (x, extra) => `<div class="upd"><div class="h"><b>${esc(sender(x).name)}</b><span>${when(x.at)}</span></div><p>${esc(x.text)}</p>${extra}</div>`;
 function pendUpdHtml() {
   return S.updPend.length ? S.updPend.map(x => updCard(x, `<div class="two"><button class="btn" data-act="rejectUpd" data-id="${x.id}">Reject</button><button class="btn pri" data-act="approveUpd" data-id="${x.id}">Approve</button></div>`)).join("") : `<p class="mut">No updates are waiting for approval.</p>`;
 }
@@ -290,7 +293,7 @@ async function linkAccount(uid, memberId, role) {
   const u = S.users.find(x => x.uid === uid); if (u) u.memberId = memberId || "";
 }
 function linkOpts(sel) {
-  return `<option value="">Not linked</option>` + S.people.slice().sort((a, b) => a.name.localeCompare(b.name)).map(p => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(p.name)} (${genName(p.gen)})</option>`).join("");
+  return `<option value="">Not linked</option>` + S.people.slice().sort((a, b) => shown(a).localeCompare(shown(b))).map(p => `<option value="${p.id}"${p.id === sel ? " selected" : ""}>${esc(pickLabel(p))}</option>`).join("");
 }
 const canClaim = p => !S.people.some(x => x.acct === S.user.uid) && !S.myLink && !p.acct;
 function linkNote(p) {
@@ -353,10 +356,10 @@ const ph3 = () => [0, 1, 2].map(i => S.ph[i] || "");
 /* ---------- member form ---------- */
 /* Select a person in a parent list, adding them if their gender kept them out of it. */
 function pickOpt(sel, p) {
-  if (![...sel.options].some(o => o.value === p.id)) sel.insertAdjacentHTML("beforeend", `<option value="${p.id}">${esc(p.name)} (${genName(p.gen)})</option>`);
+  if (![...sel.options].some(o => o.value === p.id)) sel.insertAdjacentHTML("beforeend", `<option value="${p.id}">${esc(pickLabel(p))}</option>`);
   sel.value = p.id;
 }
-function opts(sel, list, val, none) { sel.innerHTML = `<option value="">${none}</option>` + list.map(p => `<option value="${p.id}">${esc(p.name)} (${genName(p.gen)})</option>`).join(""); sel.value = val || ""; }
+function opts(sel, list, val, none) { sel.innerHTML = `<option value="">${none}</option>` + list.map(p => `<option value="${p.id}">${esc(pickLabel(p))}</option>`).join(""); sel.value = val || ""; }
 async function openForm(pre) {
   pre = pre || {}; const e = pre.edit ? P(pre.edit) : null; S.edit = e ? e.id : null; const v = e || pre;
   $("#fTitle").textContent = e ? "Edit member" : "Add a family member";
@@ -383,7 +386,7 @@ function verify() {
   const g = $("#fGen"); g.disabled = d.linked; if (d.linked) g.value = d.gen;
   $("#fGenH").textContent = d.linked ? "Set automatically from the linked father, mother or spouse." : "No relative linked, so choose the generation. Earlier generations show as blank boxes until someone fills them.";
   const place = genName(d.gen) + (d.linked ? "" : " (not linked to anyone yet)");
-  $("#verify").innerHTML = [["Placed in", place], ["Nickname", d.nick || "None"], ["Gender", d.sex === "F" ? "Female" : "Male"], ["Father", pn(d.f, d.fn)], ["Mother", pn(d.m, d.mn)], ["Spouse", d.s ? nm(d.s) : "None"], ["Siblings", sibs.length ? sibs.map(s => s.name).join(", ") : "None found"], ["Photos", ph3().filter(Boolean).length + " of 3"], ["Status", d.late ? "Late member" : "Living"]]
+  $("#verify").innerHTML = [["Placed in", place], ["Nickname", d.nick || "None"], ["Gender", d.sex === "F" ? "Female" : "Male"], ["Father", pn(d.f, d.fn)], ["Mother", pn(d.m, d.mn)], ["Spouse", d.s ? nm(d.s) : "None"], ["Siblings", sibs.length ? sibs.map(s => shown(s)).join(", ") : "None found"], ["Photos", ph3().filter(Boolean).length + " of 3"], ["Status", d.late ? "Late member" : "Living"]]
     .map(r => `<div class="row"><span>${r[0]}</span><span>${esc(r[1])}</span></div>`).join("");
 }
 function cascade(batch, id, gen, spouseId) {
@@ -410,10 +413,10 @@ async function submitForm(ev) {
     } else if (isAdmin()) {
       const ref = doc(collection(db, "members")), b = writeBatch(db);
       b.set(ref, { ...data, thumb, createdAt: serverTimestamp() }); if (has) b.set(doc(db, "photos", ref.id), { ph }); linkSpouse(b, ref.id, data.s); await b.commit();
-      S.cache[ref.id] = ph; openTo(data); S.sel = ref.id; toast(data.name + " was added to the tree.");
+      S.cache[ref.id] = ph; openTo(data); S.sel = ref.id; toast((data.nick || data.name) + " was added to the tree.");
     } else {
       await addDoc(collection(db, "submissions"), { ...data, ph, thumb, by: S.user.uid, byName: S.user.name || S.user.phone, createdAt: serverTimestamp() });
-      toast(data.name + " was sent to an admin for approval.");
+      toast((data.nick || data.name) + " was sent to an admin for approval.");
     }
     $("#formM").classList.remove("open"); render();
   } catch (e) { fail(e); } finally { btn.disabled = false; }
@@ -427,7 +430,7 @@ async function renderAdmin() {
   if (S.tab === "subs") {
     el.innerHTML = S.subs.length ? S.subs.map(p => { const sibs = sibsOf(p.f, p.m, null); return `<div class="pend"><b>${esc(p.nick || p.name)}${p.name && p.nick ? " (" + esc(p.name) + ")" : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</b>
 <div class="mut" style="font-size:12.5px">${genName(p.gen)} · ${p.sex === "M" ? "Male" : "Female"} · Born ${fmt(p.dob)} · Blood ${esc(p.bg || "unknown")} · ${esc(p.tel || "no contact no.")}<br>
-Father: ${esc(pn(p.f, p.fn))} · Mother: ${esc(pn(p.m, p.mn))} · Spouse: ${p.s ? esc(nm(p.s)) : "None"} · Photos: ${(p.ph || []).filter(Boolean).length}<br>Siblings: ${sibs.length ? esc(sibs.map(s => s.name).join(", ")) : "None found"}<br>Submitted by ${esc(p.byName || "")}</div>
+Father: ${esc(pn(p.f, p.fn))} · Mother: ${esc(pn(p.m, p.mn))} · Spouse: ${p.s ? esc(nm(p.s)) : "None"} · Photos: ${(p.ph || []).filter(Boolean).length}<br>Siblings: ${sibs.length ? esc(sibs.map(s => shown(s)).join(", ")) : "None found"}<br>Submitted by ${esc(p.byName || "")}</div>
 <div class="two"><button class="btn" data-act="reject" data-id="${p.id}">Reject</button><button class="btn pri" data-act="approve" data-id="${p.id}">Approve</button></div></div>`; }).join("") : `<p class="mut">No new members are waiting for approval.</p>`;
   } else if (S.tab === "users") {
     el.innerHTML = `<p class="mut">Loading accounts…</p>`;
@@ -435,9 +438,9 @@ Father: ${esc(pn(p.f, p.fn))} · Mother: ${esc(pn(p.m, p.mn))} · Spouse: ${p.s 
     if (S.tab !== "users") return;
     const ord = { pending: 0, admin: 1, member: 2 };
     S.users.sort((a, b) => ord[a.role] - ord[b.role] || String(a.name).localeCompare(String(b.name)));
-    const reqs = S.linkReqs.length ? `<div class="hd">Link requests</div>` + S.linkReqs.map(r => `<div class="pend"><b>${esc(r.name || r.phone)} says they are ${esc(P(r.memberId) ? P(r.memberId).name : "a removed profile")}</b><div class="mut" style="font-size:12.5px">${esc(r.phone || "")}${P(r.memberId) ? " · " + genName(P(r.memberId).gen) : ""}</div><div class="two"><button class="btn" data-act="rejLink" data-id="${r.uid}">Reject</button><button class="btn pri" data-act="okLink" data-id="${r.uid}">Approve</button></div></div>`).join("") + `<div class="hd">Accounts</div>` : "";
+    const reqs = S.linkReqs.length ? `<div class="hd">Link requests</div>` + S.linkReqs.map(r => `<div class="pend"><b>${esc(r.name || r.phone)} says they are ${esc(P(r.memberId) ? shown(P(r.memberId)) : "a removed profile")}</b><div class="mut" style="font-size:12.5px">${esc(r.phone || "")}${P(r.memberId) ? " · " + genName(P(r.memberId).gen) : ""}</div><div class="two"><button class="btn" data-act="rejLink" data-id="${r.uid}">Reject</button><button class="btn pri" data-act="okLink" data-id="${r.uid}">Approve</button></div></div>`).join("") + `<div class="hd">Accounts</div>` : "";
     el.innerHTML = reqs + S.users.map(u => { const me = u.uid === S.user.uid; return `<div class="pend"><b>${esc(u.name || "No name")} <span class="tag">${esc(u.role)}</span></b>
-<div class="mut" style="font-size:12.5px">${esc(u.phone || "")}${me ? " · this is you" : ""}${u.memberId && P(u.memberId) ? " · linked to " + esc(P(u.memberId).name) : ""}${S.tempPw[u.uid] ? `<br>New password: <b style="color:var(--ink)">${esc(S.tempPw[u.uid])}</b> (pass it on, it is shown only here)` : ""}</div>
+<div class="mut" style="font-size:12.5px">${esc(u.phone || "")}${me ? " · this is you" : ""}${u.memberId && P(u.memberId) ? " · linked to " + esc(shown(P(u.memberId))) : ""}${S.tempPw[u.uid] ? `<br>New password: <b style="color:var(--ink)">${esc(S.tempPw[u.uid])}</b> (pass it on, it is shown only here)` : ""}</div>
 <div class="lnk"><label class="fl">Linked tree member<select data-link="${u.uid}">${linkOpts(u.memberId)}</select></label><button class="btn" data-act="linkAcct" data-id="${u.uid}">Save link</button></div>
 ${me ? "" : `<div class="acts">${u.role === "pending" ? `<button class="btn pri" data-act="role" data-id="${u.uid}" data-r="member">Approve account</button>` : ""}${u.role === "member" ? `<button class="btn" data-act="role" data-id="${u.uid}" data-r="admin">Make admin</button>` : ""}${u.role === "admin" ? `<button class="btn" data-act="role" data-id="${u.uid}" data-r="member">Remove admin</button>` : ""}${u.role !== "pending" ? `<button class="btn" data-act="resetPw" data-id="${u.uid}">Reset password</button>` : ""}<button class="btn" data-act="delUser" data-id="${u.uid}">${u.role === "pending" ? "Reject" : "Remove account"}</button></div>`}</div>`; }).join("");
   } else if (S.tab === "upd") {
@@ -495,8 +498,8 @@ const ACT = {
   delMember: async t => {
     const p = P(S.edit); if (!p) return;
     if (S.people.some(x => x.f === p.id || x.m === p.id)) { toast("This member has children in the tree. Remove or re-link the children first."); return; }
-    if (!S.delArm) { S.delArm = true; t.textContent = "Tap again to delete " + p.name + " permanently"; return; }
-    try { const b = writeBatch(db); b.delete(doc(db, "members", p.id)); b.delete(doc(db, "photos", p.id)); const sp = P(p.s); if (sp && sp.s === p.id) b.update(doc(db, "members", sp.id), { s: "" }); await b.commit(); S.sel = null; $("#formM").classList.remove("open"); toast(p.name + " was deleted."); } catch (e) { fail(e); }
+    if (!S.delArm) { S.delArm = true; t.textContent = "Tap again to delete " + shown(p) + " permanently"; return; }
+    try { const b = writeBatch(db); b.delete(doc(db, "members", p.id)); b.delete(doc(db, "photos", p.id)); const sp = P(p.s); if (sp && sp.s === p.id) b.update(doc(db, "members", sp.id), { s: "" }); await b.commit(); S.sel = null; $("#formM").classList.remove("open"); toast(shown(p) + " was deleted."); } catch (e) { fail(e); }
   },
   bio: t => {
     const p = P(t.dataset.id); S.bioId = p.id; const mine = p.acct === S.user.uid;
@@ -507,7 +510,7 @@ const ACT = {
   closeBio: () => $("#bioDlg").classList.remove("open"),
   clearBio: () => ask("Remove this bio?", "The text will be deleted. This can't be undone.", "Remove", () => saveBio("")),
   dots: t => { const m = t.nextElementSibling, open = m.hidden; closeDots(); if (open) { m.hidden = false; t.setAttribute("aria-expanded", "true"); m.querySelector("button").focus(); } },
-  photos: async t => { const p = P(t.dataset.id); S.phId = p.id; S.phFor = "modal"; S.ph = (await loadPhotos(p.id)).slice(0, 3); $("#phTitle").textContent = "Photos of " + p.name; renderPh(); $("#phM").classList.add("open"); },
+  photos: async t => { const p = P(t.dataset.id); S.phId = p.id; S.phFor = "modal"; S.ph = (await loadPhotos(p.id)).slice(0, 3); $("#phTitle").textContent = "Photos of " + shown(p); renderPh(); $("#phM").classList.add("open"); },
   delPh: t => { S.ph[+t.dataset.i] = ""; renderPh(); if (S.phFor === "form") verify(); },
   closePh: () => $("#phM").classList.remove("open"),
   savePh: async () => {
@@ -521,7 +524,7 @@ const ACT = {
     try { const data = pick(sub), ph = sub.ph || [], ref = doc(collection(db, "members")), b = writeBatch(db);
       if (data.f && !P(data.f)) data.f = ""; if (data.m && !P(data.m)) data.m = ""; if (data.s && !P(data.s)) data.s = "";
       b.set(ref, { ...data, thumb: sub.thumb || "", createdAt: serverTimestamp() }); if (ph.some(Boolean)) b.set(doc(db, "photos", ref.id), { ph }); linkSpouse(b, ref.id, data.s); b.delete(doc(db, "submissions", sub.id)); await b.commit();
-      openTo(data); toast(data.name + " approved and added to the tree."); } catch (e) { fail(e); }
+      openTo(data); toast((data.nick || data.name) + " approved and added to the tree."); } catch (e) { fail(e); }
   },
   reject: async t => { try { await deleteDoc(doc(db, "submissions", t.dataset.id)); toast("Submission rejected."); } catch (e) { fail(e); } },
   role: async t => {
@@ -534,7 +537,7 @@ const ACT = {
   },
   linkAcct: async t => {
     const uid = t.dataset.id, sel = document.querySelector(`select[data-link="${uid}"]`), u = S.users.find(x => x.uid === uid);
-    try { await linkAccount(uid, sel.value, u ? u.role : "member"); toast(sel.value ? "Account linked to " + P(sel.value).name + "." : "Link removed."); renderAdmin(); } catch (e) { fail(e); }
+    try { await linkAccount(uid, sel.value, u ? u.role : "member"); toast(sel.value ? "Account linked to " + shown(P(sel.value)) + "." : "Link removed."); renderAdmin(); } catch (e) { fail(e); }
   },
   thisIsMe: async t => {
     const id = t.dataset.id;
