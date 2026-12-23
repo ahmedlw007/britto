@@ -353,6 +353,23 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 <button class="btn pri" data-act="closeGen">Return to tree</button>
 </div></div>
 <style>.ggrid{display:grid;gap:8px;grid-template-columns:repeat(var(--gc,2),minmax(0,1fr))}.ggrid .p{width:100%}</style>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-labelledby="lbCap" hidden>
+<button class="ib lbb lbx" data-act="closeZoom" aria-label="Close photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<button class="ib lbb lbn lbp" data-act="zoomPrev" aria-label="Previous photo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+<figure><img id="lbImg" alt=""><figcaption id="lbCap"></figcaption></figure>
+<button class="ib lbb lbn lbnx" data-act="zoomNext" aria-label="Next photo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+<style>
+.zb{padding:0;border:0;cursor:zoom-in}.zb:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.lb{position:fixed;inset:0;z-index:45;background:rgba(5,9,12,.9);display:flex;align-items:center;justify-content:center;padding:64px 12px 24px}
+.lb[hidden]{display:none}
+.lb figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:12px;max-width:100%}
+.lb img{display:block;max-width:min(92vw,960px);max-height:calc(100vh - 150px);object-fit:contain;border-radius:12px;background:#10181D}
+.lb figcaption{color:#E6EDF2;font-size:14px;text-align:center}
+.lbb{position:fixed;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28);color:#fff}
+.lbb:hover{background:rgba(255,255,255,.22)}
+.lbx{top:14px;right:14px}.lbn{top:50%;transform:translateY(-50%)}.lbp{left:12px}.lbnx{right:12px}
+</style>
 <div id="toast" hidden role="status"></div>
 
 <script type="module" src="app.js"></script>

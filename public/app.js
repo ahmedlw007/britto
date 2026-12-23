@@ -181,13 +181,13 @@ function renderProf() {
   const sibs = sibsOf(p.f, p.m, p.id), kids = kidsOf(p, A(p.s)), ph = S.cache[p.id] || [], face = latest(ph) || p.thumb;
   el.innerHTML = `<div class="pbox"><div class="sbx"><span class="hd" style="margin:0">Member details</span><button class="ib" id="profClose" data-act="closeProf" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <div><div class="hd">Parents</div><div class="chips">${pchip("Father", p.f, p.fn)}${pchip("Mother", p.m, p.mn)}</div></div>
-<div class="card me">${dotsMenu(p)}<div style="display:flex;gap:12px;align-items:center;padding-right:44px"><div class="av">${face ? `<img src="${esc(face)}" alt="Photo of ${esc(shown(p))}">` : esc(initials(shown(p)))}</div>
+<div class="card me">${dotsMenu(p)}<div style="display:flex;gap:12px;align-items:center;padding-right:44px">${face ? `<button class="av zb" data-act="zoom" data-id="${p.id}" data-i="-1" aria-label="Enlarge photo of ${esc(shown(p))}"><img src="${esc(face)}" alt=""></button>` : `<div class="av">${esc(initials(shown(p)))}</div>`}
 <div style="min-width:0"><div style="font-size:11.5px;font-weight:600;color:var(--ac)">${genName(p.gen)}</div><h2 style="font-size:19px;overflow-wrap:anywhere">${esc(shown(p))} ${p.isAdmin ? '<span class="atag">Admin</span>' : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
 ${p.bio ? `<div class="bio${outside(p) ? " wed" : ""}"><p>${esc(p.bio)}</p></div>` : ""}
 <div><div class="row"><span>Full name</span><span>${esc(p.full || "Not added")}</span></div><div class="row"><span>Father</span><span>${esc(pn(p.f, p.fn))}</span></div><div class="row"><span>Mother</span><span>${esc(pn(p.m, p.mn))}</span></div>
 <div class="row"><span>Date of birth</span><span>${fmt(p.dob)}</span></div><div class="row"><span>Blood group</span><span>${esc(p.bg || "Unknown")}</span></div>
 <div class="row"><span>Contact no.</span><span>${esc(p.tel || "Not added")}</span></div></div>
-<div class="stg">${STG.map((n, i) => ph[i] ? `<figure><div class="ph"><img src="${esc(ph[i])}" alt="${n} photo"></div>${n}</figure>` : "").join("")}</div>
+<div class="stg">${STG.map((n, i) => ph[i] ? `<figure><button class="ph zb" data-act="zoom" data-id="${p.id}" data-i="${i}" aria-label="Enlarge ${n.toLowerCase()} photo"><img src="${esc(ph[i])}" alt=""></button>${n}</figure>` : "").join("")}</div>
 ${linkNote(p)}</div>
 <div><div class="hd">Spouse and siblings</div><div class="chips">${chip("Spouse", p.s)}${sibs.map(s => chip("Sibling", s.id)).join("")}</div>
 ${A(p.s) ? "" : `<button class="btn" style="margin-top:8px;width:100%" data-act="addSpouse" data-id="${p.id}">+ Add spouse</button>`}
@@ -222,6 +222,7 @@ function fitZoom() {
 $("#treeCard").addEventListener("wheel", e => { if (!e.ctrlKey || mobile()) return; e.preventDefault(); setZoom(S.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)); }, { passive: false });
 $("#prof").addEventListener("click", e => { if (e.target.id === "prof") ACT.closeProf(); });
 addEventListener("keydown", e => {
+  if (S.lb) { if (e.key === "Escape") closeLb(); else if (e.key === "ArrowLeft") ACT.zoomPrev(); else if (e.key === "ArrowRight") ACT.zoomNext(); return; }
   if (e.key !== "Escape") return;
   if (document.querySelector(".dm:not([hidden])")) { closeDots(); return; }
   const m = [...document.querySelectorAll(".modal.open")].pop();
@@ -316,6 +317,15 @@ $("#bioForm").addEventListener("submit", e => { e.preventDefault(); saveBio($("#
 $("#bioText").addEventListener("input", () => { $("#bioCount").textContent = $("#bioText").value.length + " / 300"; });
 function closeDots() { document.querySelectorAll(".dm").forEach(m => { m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false"); }); }
 document.addEventListener("click", e => { if (!e.target.closest(".dots") || e.target.closest(".dm [data-act]")) closeDots(); }, true);
+/* Photo viewer: enlarged photo with a close button, and arrows when a person has more than one. */
+function showLb() {
+  const l = S.lb, x = l.list[l.at], many = l.list.length > 1;
+  $("#lbImg").src = x.src; $("#lbImg").alt = x.cap + " photo of " + l.name;
+  $("#lbCap").textContent = l.name + " · " + x.cap + (many ? " (" + (l.at + 1) + " of " + l.list.length + ")" : "");
+  document.querySelectorAll(".lbn").forEach(b => b.hidden = !many);
+}
+function closeLb() { if (!S.lb) return; const back = S.lb.back; S.lb = null; $("#lb").hidden = true; $("#lbImg").removeAttribute("src"); if (back && document.contains(back)) back.focus(); }
+$("#lb").addEventListener("click", e => { if (e.target.id === "lb" || e.target.tagName === "FIGURE") closeLb(); });
 function ask(title, body, label, fn) { $("#confT").textContent = title; $("#confB").textContent = body; $("#confYes").textContent = label; S.confFn = fn; $("#confDlg").classList.add("open"); $("#confYes").focus(); }
 
 /* ---------- pinned updates ---------- */
@@ -510,6 +520,18 @@ const ACT = {
   closeBio: () => $("#bioDlg").classList.remove("open"),
   clearBio: () => ask("Remove this bio?", "The text will be deleted. This can't be undone.", "Remove", () => saveBio("")),
   dots: t => { const m = t.nextElementSibling, open = m.hidden; closeDots(); if (open) { m.hidden = false; t.setAttribute("aria-expanded", "true"); m.querySelector("button").focus(); } },
+  zoom: t => {
+    const p = P(t.dataset.id), ph = S.cache[p.id] || [], i = +t.dataset.i;
+    let list = STG.map((n, k) => ({ src: ph[k], cap: n, k })).filter(x => x.src);
+    if (!list.length && p.thumb) list = [{ src: p.thumb, cap: "Photo", k: -1 }];
+    if (!list.length) return;
+    const at = i < 0 ? list.length - 1 : Math.max(0, list.findIndex(x => x.k === i));
+    S.lb = { list, at, name: shown(p), back: t }; showLb();
+    $("#lb").hidden = false; $(".lbx").focus();
+  },
+  closeZoom: () => closeLb(),
+  zoomPrev: () => { const l = S.lb; if (l) { l.at = (l.at - 1 + l.list.length) % l.list.length; showLb(); } },
+  zoomNext: () => { const l = S.lb; if (l) { l.at = (l.at + 1) % l.list.length; showLb(); } },
   photos: async t => { const p = P(t.dataset.id); S.phId = p.id; S.phFor = "modal"; S.ph = (await loadPhotos(p.id)).slice(0, 3); $("#phTitle").textContent = "Photos of " + shown(p); renderPh(); $("#phM").classList.add("open"); },
   delPh: t => { S.ph[+t.dataset.i] = ""; renderPh(); if (S.phFor === "form") verify(); },
   closePh: () => $("#phM").classList.remove("open"),
