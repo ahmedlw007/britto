@@ -14,7 +14,23 @@ try {
 
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
 const DOMAIN = "@britto.local";
-const FIELDS = ["name", "nick", "sex", "gen", "f", "m", "s", "fn", "mn", "dob", "bg", "tel", "late", "bio"];
+const FIELDS = ["name", "nick", "sex", "gen", "f", "m", "s", "fn", "mn", "dob", "bg", "tel", "late", "dod", "bio"];
+/* Dates: time since a date, and whether today is its anniversary (29 Feb falls on 28 Feb in other years). */
+const asDate = s => { const a = String(s || "").split("-").map(Number); return a.length === 3 && a[0] ? new Date(a[0], a[1] - 1, a[2]) : null; };
+function since(s) {
+  const a = asDate(s), n = new Date(); if (!a || a > n) return "";
+  let m = (n.getFullYear() - a.getFullYear()) * 12 + n.getMonth() - a.getMonth(); if (n.getDate() < a.getDate()) m--;
+  const y = Math.floor(m / 12), mo = m % 12, out = [];
+  if (y) out.push(y + (y > 1 ? " years" : " year")); if (mo) out.push(mo + (mo > 1 ? " months" : " month"));
+  return out.length ? out.join(" ") : "less than a month";
+}
+function isAnniv(s) {
+  const a = asDate(s), n = new Date(); if (!a) return false;
+  const leap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  let m = a.getMonth(), d = a.getDate(); if (m === 1 && d === 29 && !leap(n.getFullYear())) d = 28;
+  return n.getMonth() === m && n.getDate() === d && n.getFullYear() > a.getFullYear();
+}
+const yearsSince = s => { const a = asDate(s); return a ? new Date().getFullYear() - a.getFullYear() : 0; };
 const STAGES = ["Childhood", "Teenage", "Youth", "Adulthood", "Later years", "Recent"];
 const MAXPH = 5;
 /* Photos: each item keeps the full photo, a square face crop, and an optional time tag (stage and year). */
@@ -151,7 +167,11 @@ function shown(p) { return p.nick || p.name; }
 function pickLabel(p) { const n = shown(p), dup = S.people.some(q => q.id !== p.id && shown(q) === n); return (dup && p.full && p.full !== n ? n + " · " + p.full : n) + " (" + genName(p.gen) + ")"; }
 const initials = s => String(s).split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
 const relOf = p => hasPar(p) ? (p.sex === "F" ? "Daughter" : "Son") : "";
-function pill(p, rel) { return `<button data-gen="${p.gen}" class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(shown(p))}${rel ? ", " + rel : ""}${p.isAdmin ? ", admin" : ""}${p.late ? " (late)" : ""}">${p.isAdmin ? '<span class="ab" aria-hidden="true">A</span>' : ""}${p.late ? '<span class="lb" aria-hidden="true">L</span>' : ""}${rel == null ? "" : `<span class="rel">${rel || "&nbsp;"}</span>`}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`; }
+function pill(p, rel) {
+  const bday = !p.late && isAnniv(p.dob), ann = p.late && isAnniv(p.dod), ago = p.late ? since(p.dod) : "";
+  const tip = p.late ? (p.dod ? (ago ? ago + " ago" : "Date of death not added") : "Date of death not added") : "";
+  return `<button data-gen="${p.gen}" class="p${outside(p) ? " wed" : " kin"}${p.id === S.sel ? " on" : ""}${p.late ? " late" : ""}${bday ? " bday" : ""}" data-act="sel" data-id="${p.id}" aria-label="${esc(shown(p))}${rel ? ", " + rel : ""}${p.isAdmin ? ", admin" : ""}${p.late ? ", late" + (ago ? ", " + ago + " ago" : "") : ""}${bday ? ", birthday today" : ""}${ann ? ", death anniversary today" : ""}">${p.isAdmin ? '<span class="ab" aria-hidden="true">A</span>' : ""}${p.late ? `<span class="lb" aria-hidden="true" data-tip="${esc(tip)}">L</span>` : ""}${ann ? `<span class="rb" aria-hidden="true"><svg width="12" height="14" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 14.5C6.2 8.6 6.8 2 12 2s5.8 6.6 0 12.5" fill="none" stroke="#111" stroke-width="3.6" stroke-linejoin="round"/><path d="M12.6 13.6L19.8 25.6l-2.9 1.4-6.9-11.7z" fill="#111"/><path d="M11.4 13.6L4.2 25.6l2.9 1.4 6.9-11.7z" fill="#2a2a2a"/></svg>${yearsSince(p.dod)} ${yearsSince(p.dod) > 1 ? "yrs" : "yr"}</span>` : ""}${rel == null ? "" : `<span class="rel">${rel || "&nbsp;"}</span>`}<span class="pf">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : esc(initials(shown(p)))}</span><b>${esc(shown(p))}</b><span class="yr">${p.dob ? p.dob.slice(0, 4) : "Year ?"}</span></button>`;
+}
 function unit(id, seen) {
   const a = A(id); if (!a || seen[id]) return ""; seen[id] = 1; const b = A(a.s) || partners(a).find(x => !seen[x.id] && outside(x)); if (b) seen[b.id] = 1; const k = kidsOf(a, b), o = !!S.open[id];
   return `<li${o && k.length ? ' class="wide"' : ""}><div class="cp${b || k.length ? " bx" : ""}"><div class="u">${pill(a, relOf(a))}${b ? pill(b, "Married to") : ""}</div>` + (k.length ? `<button class="tg" data-act="tog" data-id="${id}" aria-expanded="${o}" aria-label="${o ? "Hide" : "Show"} ${k.length} ${k.length > 1 ? "children" : "child"}">${k.length} ${k.length > 1 ? "children" : "child"} ${arrow(o)}</button></div>` + (o ? `<ul${k.length > 2 ? ' class="g2"' : ""}>${k.map(c => unit(c.id, seen)).join("")}</ul>` : "") : "</div>") + `</li>`;
@@ -201,7 +221,7 @@ function renderProf() {
 <div style="min-width:0"><div style="font-size:11.5px;font-weight:600;color:var(--ac)">${genName(p.gen)}</div><h2 style="font-size:19px;overflow-wrap:anywhere">${esc(shown(p))} ${p.isAdmin ? '<span class="atag">Admin</span>' : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</h2></div></div>
 ${p.bio ? `<div class="bio${outside(p) ? " wed" : ""}"><p>${esc(p.bio)}</p></div>` : ""}
 <div><div class="row"><span>Full name</span><span>${esc(p.full || "Not added")}</span></div><div class="row"><span>Father</span><span>${esc(pn(p.f, p.fn))}</span></div><div class="row"><span>Mother</span><span>${esc(pn(p.m, p.mn))}</span></div>
-<div class="row"><span>Date of birth</span><span>${fmt(p.dob)}</span></div><div class="row"><span>Blood group</span><span>${esc(p.bg || "Unknown")}</span></div>
+<div class="row"><span>Date of birth</span><span>${fmt(p.dob)}${isAnniv(p.dob) && !p.late ? " · Birthday today" : ""}</span></div>${p.late ? `<div class="row"><span>Date of death</span><span>${p.dod ? fmt(p.dod) + (since(p.dod) ? " · " + since(p.dod) + " ago" : "") : "Not added"}</span></div>` : ""}<div class="row"><span>Blood group</span><span>${esc(p.bg || "Unknown")}</span></div>
 <div class="row"><span>Contact no.</span><span>${esc(p.tel || "Not added")}</span></div></div>
 <div class="stg">${ph.map((x, k) => `<figure><button class="ph zb" data-act="zoom" data-id="${p.id}" data-i="${k}" aria-label="Open full photo: ${esc(phLabel(ph, k))}"><img src="${esc(faceOf(x))}" alt=""></button>${esc(phLabel(ph, k))}</figure>`).join("")}</div>
 ${linkNote(p)}</div>
@@ -458,7 +478,7 @@ async function openForm(pre) {
   pre = pre || {}; const e = pre.edit ? P(pre.edit) : null; S.edit = e ? e.id : null; const v = e || pre;
   $("#fTitle").textContent = e ? "Edit member" : "Add a family member";
   $("#fSave").textContent = e ? "Save changes" : isAdmin() ? "Add to tree" : "Submit for approval";
-  $("#fName").value = e ? e.full || "" : ""; $("#fNick").value = e ? e.nick || "" : ""; $("#fSex").value = e ? e.sex : v.sex || "M"; $("#fDob").value = e ? e.dob || "" : ""; $("#fBg").value = e ? e.bg || "" : ""; $("#fTel").value = e ? e.tel || "" : ""; $("#fLate").checked = !!(e && e.late);
+  $("#fName").value = e ? e.full || "" : ""; $("#fNick").value = e ? e.nick || "" : ""; $("#fSex").value = e ? e.sex : v.sex || "M"; $("#fDob").value = e ? e.dob || "" : ""; $("#fBg").value = e ? e.bg || "" : ""; $("#fTel").value = e ? e.tel || "" : ""; $("#fLate").checked = !!(e && e.late); $("#fDod").value = e ? e.dod || "" : "";
   $("#fBio").value = e ? e.bio || "" : ""; $("#fFn").value = (e ? e.fn : v.fn) || ""; $("#fMn").value = (e ? e.mn : v.mn) || "";
   const others = S.people.filter(p => p.id !== S.edit);
   opts($("#fF"), others.filter(p => p.sex === "M" || p.id === v.f), v.f, "Not in the tree"); opts($("#fM"), others.filter(p => p.sex === "F" || p.id === v.m), v.m, "Not in the tree");
@@ -469,18 +489,19 @@ async function openForm(pre) {
   $("#fErr").textContent = ""; verify(); $("#formM").classList.add("open"); $("#fName").focus();
 }
 function formVals() {
-  const d = { name: $("#fName").value.trim(), nick: $("#fNick").value.trim(), sex: $("#fSex").value, f: $("#fF").value, m: $("#fM").value, s: $("#fS").value, dob: $("#fDob").value, bg: $("#fBg").value, tel: $("#fTel").value.trim(), late: $("#fLate").checked, bio: $("#fBio").value.trim().slice(0, 300) };
+  const d = { name: $("#fName").value.trim(), nick: $("#fNick").value.trim(), sex: $("#fSex").value, f: $("#fF").value, m: $("#fM").value, s: $("#fS").value, dob: $("#fDob").value, bg: $("#fBg").value, tel: $("#fTel").value.trim(), late: $("#fLate").checked, dod: $("#fLate").checked ? $("#fDod").value : "", bio: $("#fBio").value.trim().slice(0, 300) };
   d.fn = d.f ? "" : $("#fFn").value.trim(); d.mn = d.m ? "" : $("#fMn").value.trim();
   d.linked = !!(d.f || d.m || d.s);
   d.gen = d.f ? P(d.f).gen + 1 : d.m ? P(d.m).gen + 1 : d.s ? P(d.s).gen : +$("#fGen").value || 1;
   return d;
 }
 function verify() {
+  $("#fDodL").hidden = !$("#fLate").checked;
   const d = formVals(), sibs = sibsOf(d.f, d.m, S.edit); $("#fFnL").hidden = !!d.f; $("#fMnL").hidden = !!d.m;
   const g = $("#fGen"); g.disabled = d.linked; if (d.linked) g.value = d.gen;
   $("#fGenH").textContent = d.linked ? "Set automatically from the linked father, mother or spouse." : "No relative linked, so choose the generation. Earlier generations show as blank boxes until someone fills them.";
   const place = genName(d.gen) + (d.linked ? "" : " (not linked to anyone yet)");
-  $("#verify").innerHTML = [["Photos", S.ph.length + " of " + MAXPH], ["Placed in", place], ["Nickname", d.nick || "None"], ["Gender", d.sex === "F" ? "Female" : "Male"], ["Father", pn(d.f, d.fn)], ["Mother", pn(d.m, d.mn)], ["Spouse", d.s ? nm(d.s) : "None"], ["Siblings", sibs.length ? sibs.map(s => shown(s)).join(", ") : "None found"], ["Status", d.late ? "Late member" : "Living"]]
+  $("#verify").innerHTML = [["Photos", S.ph.length + " of " + MAXPH], ["Placed in", place], ["Nickname", d.nick || "None"], ["Gender", d.sex === "F" ? "Female" : "Male"], ["Father", pn(d.f, d.fn)], ["Mother", pn(d.m, d.mn)], ["Spouse", d.s ? nm(d.s) : "None"], ["Siblings", sibs.length ? sibs.map(s => shown(s)).join(", ") : "None found"], ["Status", d.late ? "Late member" + (d.dod ? ", died " + fmt(d.dod) : "") : "Living"]]
     .map(r => `<div class="row"><span>${r[0]}</span><span>${esc(r[1])}</span></div>`).join("");
 }
 function cascade(batch, id, gen, spouseId) {
@@ -498,6 +519,8 @@ function linkSpouse(batch, id, s) { const sp = P(s); if (sp && !A(sp.s)) batch.u
 async function submitForm(ev) {
   ev.preventDefault(); const d = formVals();
   if (!d.nick) { $("#fErr").textContent = "Enter a nickname or preferred name."; return; }
+  if (d.dod && asDate(d.dod) > new Date()) { $("#fErr").textContent = "The date of death can't be in the future."; return; }
+  if (d.dod && d.dob && d.dod < d.dob) { $("#fErr").textContent = "The date of death is before the date of birth."; return; }
   const btn = $("#fSave"); btn.disabled = true;
   try {
     const data = pick(d), items = await fitPhotos(S.ph.slice()), thumb = await makeThumb(items), has = items.length > 0;
