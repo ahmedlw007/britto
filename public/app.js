@@ -15,7 +15,17 @@ try {
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
 const DOMAIN = "@britto.local";
 const FIELDS = ["name", "nick", "sex", "gen", "f", "m", "s", "fn", "mn", "dob", "bg", "tel", "late", "bio"];
-const STG = ["Childhood", "Youth", "Recent"];
+const STAGES = ["Childhood", "Teenage", "Youth", "Adulthood", "Later years", "Recent"];
+const MAXPH = 5;
+/* Photos: each item keeps the full photo, a square face crop, and an optional time tag (stage and year). */
+const normPhotos = d => {
+  if (!d) return [];
+  if (Array.isArray(d.items)) return d.items.filter(x => x && x.full);
+  return (d.ph || []).map((src, i) => src ? { full: src, face: "", stage: ["Childhood", "Youth", "Recent"][i], year: "" } : null).filter(Boolean);
+};
+const profileIdx = list => { let r = -1; list.forEach((x, k) => { if (x.stage === "Recent") r = k; }); return r >= 0 ? r : list.length - 1; };
+const phLabel = (list, k) => { const x = list[k]; return (x.stage || (k === list.length - 1 ? "Recent" : "Photo")) + (x.year ? " · " + x.year : ""); };
+const faceOf = x => x.face || x.full;
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const S = { linkReqs: [], myLink: null, updates: [], updMine: [], updPend: [], people: [], subs: [], pendUsers: [], users: [], user: null, sel: null, open: {}, edit: null, ph: [], phId: null, phFor: "modal", tab: "subs", cache: {}, unsub: [], unsubMe: null, registering: false, first: true, tempPw: {}, delArm: false };
@@ -30,7 +40,7 @@ const isAdmin = () => S.user && S.user.role === "admin";
 const fmt = d => { if (!d) return "Not added"; const a = d.split("-"); return +a[2] + " " + MON[a[1] - 1] + " " + a[0]; };
 const nm = id => A(id) ? shown(A(id)) : "Not added yet";
 const pn = (id, t) => A(id) ? shown(A(id)) : t ? t + " (not in the tree)" : "Not added yet";
-const latest = a => { a = a || []; return a[2] || a[1] || a[0] || ""; };
+const latest = list => list && list.length ? faceOf(list[profileIdx(list)]) : "";
 const kidsOf = (a, b) => S.people.filter(p => [p.f, p.m].some(x => x && (x === a.id || (b && x === b.id)))).sort((x, y) => (x.dob || "9").localeCompare(y.dob || "9") || String(x.name).localeCompare(String(y.name)));
 const byDob = (x, y) => (x.dob || "9").localeCompare(y.dob || "9") || String(x.name).localeCompare(String(y.name));
 const sibsOf = (f, m, self) => S.people.filter(p => p.id !== self && ((f && p.f === f) || (m && p.m === m))).sort(byDob);
@@ -68,15 +78,21 @@ function scale(src, max, q, square) {
     im.src = src;
   });
 }
-const makeThumb = async ph => { const l = latest(ph); return l ? scale(l, 128, 0.72, true) : ""; };
-function readPhoto(file, i) {
+const makeThumb = async list => { const l = latest(list); return l ? scale(l, 128, 0.72, true) : ""; };
+/* Keep a member's photos under Firestore's 1 MB document limit. */
+async function fitPhotos(items) {
+  if (JSON.stringify(items).length < 880000) return items;
+  const out = []; for (const x of items) out.push({ ...x, full: await scale(x.full, 560, 0.66) }); return out;
+}
+function readPhoto(file) {
+  if (S.ph.length >= MAXPH) { toast("You can add up to " + MAXPH + " photos."); return; }
   const r = new FileReader();
-  r.onload = async () => { try { S.ph[i] = await scale(r.result, 480, 0.75); renderPh(); if (S.phFor === "form") verify(); } catch (e) { fail(e); } };
+  r.onload = async () => { try { openEditor(await scale(r.result, 1600, 0.9), -1, "crop"); } catch (e) { fail(e); } };
   r.readAsDataURL(file);
 }
 async function loadPhotos(id) {
   if (S.cache[id]) return S.cache[id];
-  try { const d = await getDoc(doc(db, "photos", id)); S.cache[id] = d.exists() ? (d.data().ph || []) : []; } catch (e) { S.cache[id] = []; }
+  try { const d = await getDoc(doc(db, "photos", id)); S.cache[id] = d.exists() ? normPhotos(d.data()) : []; } catch (e) { S.cache[id] = []; }
   return S.cache[id];
 }
 
@@ -187,7 +203,7 @@ ${p.bio ? `<div class="bio${outside(p) ? " wed" : ""}"><p>${esc(p.bio)}</p></div
 <div><div class="row"><span>Full name</span><span>${esc(p.full || "Not added")}</span></div><div class="row"><span>Father</span><span>${esc(pn(p.f, p.fn))}</span></div><div class="row"><span>Mother</span><span>${esc(pn(p.m, p.mn))}</span></div>
 <div class="row"><span>Date of birth</span><span>${fmt(p.dob)}</span></div><div class="row"><span>Blood group</span><span>${esc(p.bg || "Unknown")}</span></div>
 <div class="row"><span>Contact no.</span><span>${esc(p.tel || "Not added")}</span></div></div>
-<div class="stg">${STG.map((n, i) => ph[i] ? `<figure><button class="ph zb" data-act="zoom" data-id="${p.id}" data-i="${i}" aria-label="Enlarge ${n.toLowerCase()} photo"><img src="${esc(ph[i])}" alt=""></button>${n}</figure>` : "").join("")}</div>
+<div class="stg">${ph.map((x, k) => `<figure><button class="ph zb" data-act="zoom" data-id="${p.id}" data-i="${k}" aria-label="Open full photo: ${esc(phLabel(ph, k))}"><img src="${esc(faceOf(x))}" alt=""></button>${esc(phLabel(ph, k))}</figure>`).join("")}</div>
 ${linkNote(p)}</div>
 <div><div class="hd">Spouse and siblings</div><div class="chips">${chip("Spouse", p.s)}${sibs.map(s => chip("Sibling", s.id)).join("")}</div>
 ${A(p.s) ? "" : `<button class="btn" style="margin-top:8px;width:100%" data-act="addSpouse" data-id="${p.id}">+ Add spouse</button>`}
@@ -195,7 +211,7 @@ ${A(p.s) ? "" : `<button class="btn" style="margin-top:8px;width:100%" data-act=
 <div><div class="hd">Children</div><div class="chips">${kids.map(k => chip("Child", k.id)).join("")}</div>
 <button class="btn" style="margin-top:8px;width:100%" data-act="addChild" data-id="${p.id}">+ Add child</button></div></div>`;
   el.classList.add("open");
-  if (!S.cache[p.id]) loadPhotos(p.id).then(a => { if (S.sel === p.id && a.some(Boolean)) renderProf(); });
+  if (!S.cache[p.id]) loadPhotos(p.id).then(a => { if (S.sel === p.id && a.length) renderProf(); });
 }
 function renderHead() {
   if (!S.user) return;
@@ -318,6 +334,11 @@ $("#bioText").addEventListener("input", () => { $("#bioCount").textContent = $("
 function closeDots() { document.querySelectorAll(".dm").forEach(m => { m.hidden = true; m.previousElementSibling.setAttribute("aria-expanded", "false"); }); }
 document.addEventListener("click", e => { if (!e.target.closest(".dots") || e.target.closest(".dm [data-act]")) closeDots(); }, true);
 /* Photo viewer: enlarged photo with a close button, and arrows when a person has more than one. */
+function openViewer(list, at, name, back) {
+  list = list.filter(x => x.src); if (!list.length) return;
+  S.lb = { list, at: Math.min(Math.max(0, at), list.length - 1), name, back }; showLb();
+  $("#lb").hidden = false; $(".lbx").focus();
+}
 function showLb() {
   const l = S.lb, x = l.list[l.at], many = l.list.length > 1;
   $("#lbImg").src = x.src; $("#lbImg").alt = x.cap + " photo of " + l.name;
@@ -357,11 +378,74 @@ function renderUpdates() {
 function openUpdates(focus) { menu(false); $("#updErr").textContent = ""; renderUpdates(); markSeen(); $("#updM").classList.add("open"); if (focus) $("#updText").focus(); }
 
 /* ---------- photos ---------- */
+function stageOpts(sel, isLast) {
+  return `<option value="">${isLast ? "Auto: Recent" : "Not set"}</option>` + STAGES.map(n => `<option${n === sel ? " selected" : ""}>${n}</option>`).join("");
+}
 function renderPh() {
-  const h = STG.map((n, i) => `<div class="slot"><div class="ph">${S.ph[i] ? `<img src="${esc(S.ph[i])}" alt="${n} photo">` : "No photo"}</div><div><b>${i + 1}. ${n}</b><input type="file" accept="image/*" data-slot="${i}" aria-label="Choose ${n} photo">${S.ph[i] ? `<button class="btn" type="button" data-act="delPh" data-i="${i}">Remove</button>` : ""}</div></div>`).join("");
+  const last = S.ph.length - 1;
+  const h = S.ph.map((x, k) => `<div class="slot"><button type="button" class="ph zb" data-act="viewDraft" data-k="${k}" aria-label="View full photo ${k + 1}"><img src="${esc(faceOf(x))}" alt=""></button><div class="slotr">
+<div class="two"><label class="fl">Time<select data-stage="${k}">${stageOpts(x.stage, k === last)}</select></label><label class="fl">Year<input data-year="${k}" inputmode="numeric" maxlength="4" placeholder="Optional" value="${esc(x.year || "")}"></label></div>
+<div class="acts"><button type="button" class="btn" data-act="faceAdj" data-k="${k}">Adjust face</button><button type="button" class="btn" data-act="cropAgain" data-k="${k}">Crop</button><button type="button" class="btn" data-act="delPh" data-k="${k}">Remove</button></div></div></div>`).join("")
+    + (S.ph.length < MAXPH ? `<label class="btn addph">+ Add photo (${S.ph.length} of ${MAXPH})<input type="file" accept="image/*" data-addph hidden></label>` : `<p class="mut" style="font-size:12.5px">You've added the maximum of ${MAXPH} photos. Remove one to add another.</p>`);
   $(S.phFor === "form" ? "#fPhSlots" : "#phSlots").innerHTML = h; $(S.phFor === "form" ? "#phSlots" : "#fPhSlots").innerHTML = "";
 }
-const ph3 = () => [0, 1, 2].map(i => S.ph[i] || "");
+
+/* ---------- photo editor: free crop first, then a square face pick ---------- */
+const loadImg = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("That file could not be read as a photo.")); im.src = src; });
+async function cropTo(src, b, maxSide, q) {
+  const im = await loadImg(src), k = Math.min(1, maxSide / Math.max(b.w, b.h)), c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(b.w * k)); c.height = Math.max(1, Math.round(b.h * k));
+  c.getContext("2d").drawImage(im, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", q);
+}
+async function rotate90(src) {
+  const im = await loadImg(src), c = document.createElement("canvas"); c.width = im.height; c.height = im.width;
+  const g = c.getContext("2d"); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(im, 0, 0); return c.toDataURL("image/jpeg", 0.9);
+}
+function openEditor(src, k, mode) { S.ed = { src, orig: mode === "crop" ? src : null, k, mode, box: null, nat: null }; $("#edM").classList.add("open"); loadEd(); }
+function loadEd() {
+  const e = S.ed, img = $("#edImg"), sq = e.mode === "face";
+  $("#edT").textContent = sq ? "Pick the face" : "Crop the photo";
+  $("#edTools").hidden = sq; $("#edBack").hidden = !(sq && e.orig); $("#edNext").style.gridColumn = $("#edBack").hidden ? "1 / -1" : "";
+  $("#edNext").textContent = sq ? "Save photo" : "Next: pick the face";
+  $("#edBox").classList.toggle("sq", sq);
+  return new Promise(res => {
+    img.onload = () => {
+      e.nat = { w: img.naturalWidth, h: img.naturalHeight };
+      $("#edHint").textContent = sq
+        ? (e.nat.w !== e.nat.h ? "This photo isn't square. Drag the square onto the face and use the corner dot to resize it. Only the square shows in the tree; the full photo opens when someone taps it." : "This square shows in the tree. Drag it or use the corner dot to fit the face.")
+        : "Drag the frame to move it and the corner dot to resize it. Everything inside the frame is kept as the full photo. Skip this if no crop is needed.";
+      initBox(); layoutBox(); res();
+    };
+    img.src = e.src;
+  });
+}
+function initBox() {
+  const e = S.ed, n = e.nat;
+  if (e.mode === "crop") e.box = { x: 0, y: 0, w: n.w, h: n.h };
+  else { const s = Math.round(Math.min(n.w, n.h) * 0.7); e.box = { x: Math.round((n.w - s) / 2), y: Math.round((n.h - s) / 3), w: s, h: s }; }
+}
+function layoutBox() {
+  const e = S.ed; if (!e || !e.nat) return; const k = $("#edImg").clientWidth / e.nat.w, b = $("#edBox").style;
+  b.left = e.box.x * k + "px"; b.top = e.box.y * k + "px"; b.width = e.box.w * k + "px"; b.height = e.box.h * k + "px";
+}
+addEventListener("resize", () => requestAnimationFrame(layoutBox));
+(() => {
+  const box = $("#edBox"); let drag = null;
+  box.addEventListener("pointerdown", ev => {
+    const e = S.ed; if (!e || !e.nat) return; ev.preventDefault(); box.setPointerCapture(ev.pointerId);
+    drag = { mode: ev.target.id === "edHandle" ? "size" : "move", x: ev.clientX, y: ev.clientY, b: { ...e.box }, k: $("#edImg").clientWidth / e.nat.w };
+  });
+  box.addEventListener("pointermove", ev => {
+    const e = S.ed; if (!drag || !e) return; const n = e.nat, dx = (ev.clientX - drag.x) / drag.k, dy = (ev.clientY - drag.y) / drag.k, b = { ...drag.b };
+    const min = Math.max(24, Math.round(Math.min(n.w, n.h) * 0.08));
+    if (drag.mode === "move") { b.x = Math.min(Math.max(0, b.x + dx), n.w - b.w); b.y = Math.min(Math.max(0, b.y + dy), n.h - b.h); }
+    else if (e.mode === "face") { const s = Math.min(Math.max(min, b.w + Math.max(dx, dy)), n.w - b.x, n.h - b.y); b.w = b.h = s; }
+    else { b.w = Math.min(Math.max(min, b.w + dx), n.w - b.x); b.h = Math.min(Math.max(min, b.h + dy), n.h - b.y); }
+    e.box = { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.w), h: Math.round(b.h) }; layoutBox();
+  });
+  const end = () => { drag = null; };
+  box.addEventListener("pointerup", end); box.addEventListener("pointercancel", end);
+})();
 
 /* ---------- member form ---------- */
 /* Select a person in a parent list, adding them if their gender kept them out of it. */
@@ -396,7 +480,7 @@ function verify() {
   const g = $("#fGen"); g.disabled = d.linked; if (d.linked) g.value = d.gen;
   $("#fGenH").textContent = d.linked ? "Set automatically from the linked father, mother or spouse." : "No relative linked, so choose the generation. Earlier generations show as blank boxes until someone fills them.";
   const place = genName(d.gen) + (d.linked ? "" : " (not linked to anyone yet)");
-  $("#verify").innerHTML = [["Placed in", place], ["Nickname", d.nick || "None"], ["Gender", d.sex === "F" ? "Female" : "Male"], ["Father", pn(d.f, d.fn)], ["Mother", pn(d.m, d.mn)], ["Spouse", d.s ? nm(d.s) : "None"], ["Siblings", sibs.length ? sibs.map(s => shown(s)).join(", ") : "None found"], ["Photos", ph3().filter(Boolean).length + " of 3"], ["Status", d.late ? "Late member" : "Living"]]
+  $("#verify").innerHTML = [["Photos", S.ph.length + " of " + MAXPH], ["Placed in", place], ["Nickname", d.nick || "None"], ["Gender", d.sex === "F" ? "Female" : "Male"], ["Father", pn(d.f, d.fn)], ["Mother", pn(d.m, d.mn)], ["Spouse", d.s ? nm(d.s) : "None"], ["Siblings", sibs.length ? sibs.map(s => shown(s)).join(", ") : "None found"], ["Status", d.late ? "Late member" : "Living"]]
     .map(r => `<div class="row"><span>${r[0]}</span><span>${esc(r[1])}</span></div>`).join("");
 }
 function cascade(batch, id, gen, spouseId) {
@@ -416,16 +500,16 @@ async function submitForm(ev) {
   if (!d.nick) { $("#fErr").textContent = "Enter a nickname or preferred name."; return; }
   const btn = $("#fSave"); btn.disabled = true;
   try {
-    const data = pick(d), ph = ph3(), thumb = await makeThumb(ph), has = ph.some(Boolean);
+    const data = pick(d), items = await fitPhotos(S.ph.slice()), thumb = await makeThumb(items), has = items.length > 0;
     if (S.edit) {
-      const b = writeBatch(db); b.update(doc(db, "members", S.edit), { ...data, thumb }); b.set(doc(db, "photos", S.edit), { ph }); linkSpouse(b, S.edit, data.s); cascade(b, S.edit, data.gen, data.s); await b.commit();
-      S.cache[S.edit] = ph; toast("Changes saved.");
+      const b = writeBatch(db); b.update(doc(db, "members", S.edit), { ...data, thumb }); b.set(doc(db, "photos", S.edit), { items }); linkSpouse(b, S.edit, data.s); cascade(b, S.edit, data.gen, data.s); await b.commit();
+      S.cache[S.edit] = items; toast("Changes saved.");
     } else if (isAdmin()) {
       const ref = doc(collection(db, "members")), b = writeBatch(db);
-      b.set(ref, { ...data, thumb, createdAt: serverTimestamp() }); if (has) b.set(doc(db, "photos", ref.id), { ph }); linkSpouse(b, ref.id, data.s); await b.commit();
-      S.cache[ref.id] = ph; openTo(data); S.sel = ref.id; toast((data.nick || data.name) + " was added to the tree.");
+      b.set(ref, { ...data, thumb, createdAt: serverTimestamp() }); if (has) b.set(doc(db, "photos", ref.id), { items }); linkSpouse(b, ref.id, data.s); await b.commit();
+      S.cache[ref.id] = items; openTo(data); S.sel = ref.id; toast((data.nick || data.name) + " was added to the tree.");
     } else {
-      await addDoc(collection(db, "submissions"), { ...data, ph, thumb, by: S.user.uid, byName: S.user.name || S.user.phone, createdAt: serverTimestamp() });
+      await addDoc(collection(db, "submissions"), { ...data, items, thumb, by: S.user.uid, byName: S.user.name || S.user.phone, createdAt: serverTimestamp() });
       toast((data.nick || data.name) + " was sent to an admin for approval.");
     }
     $("#formM").classList.remove("open"); render();
@@ -440,7 +524,7 @@ async function renderAdmin() {
   if (S.tab === "subs") {
     el.innerHTML = S.subs.length ? S.subs.map(p => { const sibs = sibsOf(p.f, p.m, null); return `<div class="pend"><b>${esc(p.nick || p.name)}${p.name && p.nick ? " (" + esc(p.name) + ")" : ""} ${p.late ? '<span class="tag">Late</span>' : ""}</b>
 <div class="mut" style="font-size:12.5px">${genName(p.gen)} · ${p.sex === "M" ? "Male" : "Female"} · Born ${fmt(p.dob)} · Blood ${esc(p.bg || "unknown")} · ${esc(p.tel || "no contact no.")}<br>
-Father: ${esc(pn(p.f, p.fn))} · Mother: ${esc(pn(p.m, p.mn))} · Spouse: ${p.s ? esc(nm(p.s)) : "None"} · Photos: ${(p.ph || []).filter(Boolean).length}<br>Siblings: ${sibs.length ? esc(sibs.map(s => shown(s)).join(", ")) : "None found"}<br>Submitted by ${esc(p.byName || "")}</div>
+Father: ${esc(pn(p.f, p.fn))} · Mother: ${esc(pn(p.m, p.mn))} · Spouse: ${p.s ? esc(nm(p.s)) : "None"} · Photos: ${normPhotos(p).length}<br>Siblings: ${sibs.length ? esc(sibs.map(s => shown(s)).join(", ")) : "None found"}<br>Submitted by ${esc(p.byName || "")}</div>
 <div class="two"><button class="btn" data-act="reject" data-id="${p.id}">Reject</button><button class="btn pri" data-act="approve" data-id="${p.id}">Approve</button></div></div>`; }).join("") : `<p class="mut">No new members are waiting for approval.</p>`;
   } else if (S.tab === "users") {
     el.innerHTML = `<p class="mut">Loading accounts…</p>`;
@@ -522,30 +606,48 @@ const ACT = {
   dots: t => { const m = t.nextElementSibling, open = m.hidden; closeDots(); if (open) { m.hidden = false; t.setAttribute("aria-expanded", "true"); m.querySelector("button").focus(); } },
   zoom: t => {
     const p = P(t.dataset.id), ph = S.cache[p.id] || [], i = +t.dataset.i;
-    let list = STG.map((n, k) => ({ src: ph[k], cap: n, k })).filter(x => x.src);
-    if (!list.length && p.thumb) list = [{ src: p.thumb, cap: "Photo", k: -1 }];
-    if (!list.length) return;
-    const at = i < 0 ? list.length - 1 : Math.max(0, list.findIndex(x => x.k === i));
-    S.lb = { list, at, name: shown(p), back: t }; showLb();
-    $("#lb").hidden = false; $(".lbx").focus();
+    let list = ph.map((x, k) => ({ src: x.full, cap: phLabel(ph, k) }));
+    if (!list.length && p.thumb) list = [{ src: p.thumb, cap: "Photo" }];
+    openViewer(list, i < 0 ? (ph.length ? profileIdx(ph) : 0) : i, shown(p), t);
   },
+  viewDraft: t => openViewer(S.ph.map((x, k) => ({ src: x.full, cap: phLabel(S.ph, k) })), +t.dataset.k, "Photo", t),
   closeZoom: () => closeLb(),
   zoomPrev: () => { const l = S.lb; if (l) { l.at = (l.at - 1 + l.list.length) % l.list.length; showLb(); } },
   zoomNext: () => { const l = S.lb; if (l) { l.at = (l.at + 1) % l.list.length; showLb(); } },
-  photos: async t => { const p = P(t.dataset.id); S.phId = p.id; S.phFor = "modal"; S.ph = (await loadPhotos(p.id)).slice(0, 3); $("#phTitle").textContent = "Photos of " + shown(p); renderPh(); $("#phM").classList.add("open"); },
-  delPh: t => { S.ph[+t.dataset.i] = ""; renderPh(); if (S.phFor === "form") verify(); },
+  photos: async t => { const p = P(t.dataset.id); S.phId = p.id; S.phFor = "modal"; S.ph = (await loadPhotos(p.id)).map(x => ({ ...x })); $("#phTitle").textContent = "Photos of " + shown(p); renderPh(); $("#phM").classList.add("open"); },
+  delPh: t => { S.ph.splice(+t.dataset.k, 1); renderPh(); if (S.phFor === "form") verify(); },
+  cropAgain: t => { const k = +t.dataset.k; openEditor(S.ph[k].full, k, "crop"); },
+  faceAdj: t => { const k = +t.dataset.k; openEditor(S.ph[k].full, k, "face"); },
+  edCancel: () => { $("#edM").classList.remove("open"); S.ed = null; },
+  edReset: () => { if (S.ed) { initBox(); layoutBox(); } },
+  edRotate: async () => { const e = S.ed; if (!e || e.busy) return; e.busy = true; try { e.src = await rotate90(e.src); e.orig = e.src; await loadEd(); } finally { e.busy = false; } },
+  edBack: async () => { const e = S.ed; if (!e || e.mode !== "face" || !e.orig) return; e.mode = "crop"; e.src = e.orig; await loadEd(); },
+  edNext: async () => {
+    const e = S.ed; if (!e || e.busy) return; e.busy = true;
+    try {
+      if (e.mode === "crop") {
+        const b = e.box, whole = b.x <= 1 && b.y <= 1 && b.w >= e.nat.w - 2 && b.h >= e.nat.h - 2;
+        if (!whole) e.src = await cropTo(e.src, b, 1600, 0.9);
+        e.mode = "face"; await loadEd();
+      } else {
+        const full = await scale(e.src, 720, 0.74), face = await cropTo(e.src, e.box, 256, 0.8);
+        if (e.k < 0) S.ph.push({ full, face, stage: "", year: "" }); else S.ph[e.k] = { ...S.ph[e.k], full, face };
+        $("#edM").classList.remove("open"); S.ed = null; renderPh(); if (S.phFor === "form") verify();
+      }
+    } catch (err) { fail(err); } finally { if (S.ed) S.ed.busy = false; }
+  },
   closePh: () => $("#phM").classList.remove("open"),
   savePh: async () => {
-    try { const ph = ph3(), thumb = await makeThumb(ph), b = writeBatch(db); b.set(doc(db, "photos", S.phId), { ph }); b.update(doc(db, "members", S.phId), { thumb }); await b.commit(); S.cache[S.phId] = ph; $("#phM").classList.remove("open"); toast("Photos saved."); render(); } catch (e) { fail(e); }
+    try { const items = await fitPhotos(S.ph.slice()), thumb = await makeThumb(items), b = writeBatch(db); b.set(doc(db, "photos", S.phId), { items }); b.update(doc(db, "members", S.phId), { thumb }); await b.commit(); S.cache[S.phId] = items; $("#phM").classList.remove("open"); toast("Photos saved."); render(); } catch (e) { fail(e); }
   },
   appr: () => { renderAdmin(); $("#apprM").classList.add("open"); },
   closeAppr: () => $("#apprM").classList.remove("open"),
   tab: t => { S.tab = t.dataset.t; renderAdmin(); },
   approve: async t => {
     const sub = S.subs.find(x => x.id === t.dataset.id); if (!sub) return;
-    try { const data = pick(sub), ph = sub.ph || [], ref = doc(collection(db, "members")), b = writeBatch(db);
+    try { const data = pick(sub), items = normPhotos(sub), ref = doc(collection(db, "members")), b = writeBatch(db);
       if (data.f && !P(data.f)) data.f = ""; if (data.m && !P(data.m)) data.m = ""; if (data.s && !P(data.s)) data.s = "";
-      b.set(ref, { ...data, thumb: sub.thumb || "", createdAt: serverTimestamp() }); if (ph.some(Boolean)) b.set(doc(db, "photos", ref.id), { ph }); linkSpouse(b, ref.id, data.s); b.delete(doc(db, "submissions", sub.id)); await b.commit();
+      b.set(ref, { ...data, thumb: sub.thumb || "", createdAt: serverTimestamp() }); if (items.length) b.set(doc(db, "photos", ref.id), { items }); linkSpouse(b, ref.id, data.s); b.delete(doc(db, "submissions", sub.id)); await b.commit();
       openTo(data); toast((data.nick || data.name) + " approved and added to the tree."); } catch (e) { fail(e); }
   },
   reject: async t => { try { await deleteDoc(doc(db, "submissions", t.dataset.id)); toast("Submission rejected."); } catch (e) { fail(e); } },
@@ -591,7 +693,12 @@ $("#updForm").addEventListener("submit", async e => {
   if (!v) { er.textContent = "Write a message first."; return; }
   try { await addDoc(collection(db, "updates"), { text: v.slice(0, 500), by: S.user.uid, byName: S.user.name || S.user.phone, byPhone: S.user.phone, status: isAdmin() ? "ok" : "pending", createdAt: serverTimestamp() }); $("#updText").value = ""; toast(isAdmin() ? "Update published." : "Update sent to an admin for approval."); } catch (err) { fail(err); }
 });
-document.addEventListener("change", e => { const t = e.target; if (t.dataset && t.dataset.slot !== undefined && t.files && t.files[0]) readPhoto(t.files[0], +t.dataset.slot); });
+document.addEventListener("change", e => {
+  const t = e.target; if (!t.dataset) return;
+  if (t.dataset.addph !== undefined && t.files && t.files[0]) { readPhoto(t.files[0]); t.value = ""; }
+  if (t.dataset.stage !== undefined) { S.ph[+t.dataset.stage].stage = t.value; renderPh(); if (S.phFor === "form") verify(); }
+});
+document.addEventListener("input", e => { const t = e.target; if (t.dataset && t.dataset.year !== undefined) { t.value = t.value.replace(/\D/g, "").slice(0, 4); S.ph[+t.dataset.year].year = t.value; } });
 $("#mForm").addEventListener("submit", submitForm);
 $("#mForm").addEventListener("input", e => {
   const id = e.target.id;

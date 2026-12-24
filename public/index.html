@@ -227,9 +227,10 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 .stg{display:flex;gap:10px;flex-wrap:wrap}
 .stg figure{margin:0;font-size:11px;color:var(--mut);text-align:center}
 .ph{width:72px;height:72px;border-radius:12px;background:var(--bg);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mut);flex-shrink:0}
-.slot{display:flex;gap:12px;align-items:center;border-top:1px solid var(--soft);padding:12px 0}
-.slot div:last-child{display:flex;flex-direction:column;gap:6px;min-width:0}
-.slot input{max-width:100%;min-height:44px}
+.slot{display:flex;gap:12px;align-items:flex-start;border-top:1px solid var(--soft);padding:12px 0}
+.slotr{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.slotr .two{gap:8px}.slotr .acts .btn{flex:1 1 90px;min-height:40px;font-size:12.5px;padding:0 8px}
+.addph{display:flex;align-items:center;justify-content:center;margin-top:8px;cursor:pointer;border-style:dashed;color:var(--ac2)}
 .row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--soft);font-size:13px}
 .row span:first-child{color:var(--mut)}.row span:last-child{font-weight:500;text-align:right}
 .tag{font-size:11px;font-weight:600;color:var(--warn);background:var(--warnbg);border-radius:6px;padding:2px 6px}
@@ -277,7 +278,7 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 </div>
 <label class="fl">Bio (optional, up to 300 characters)<textarea id="fBio" maxlength="300" rows="3" placeholder="A few words about this person"></textarea></label>
 <label class="chk"><input id="fLate" type="checkbox">Late member (deceased)</label>
-<div><div class="hd">Photos (optional, up to three life stages)</div><div id="fPhSlots"></div></div>
+<div><div class="hd">Photos (optional, up to 5)</div><div id="fPhSlots"></div></div>
 <div><div class="hd">Check before saving</div><div id="verify"></div></div>
 <div class="err" id="fErr" role="alert"></div>
 <div class="two"><button class="btn" type="button" data-act="closeForm">Cancel</button><button class="btn pri" type="submit" id="fSave">Submit</button></div>
@@ -292,7 +293,7 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 </div></div>
 <div class="modal" id="phM"><div class="sheet">
 <h2 style="font-size:19px" id="phTitle">Photos</h2>
-<p class="mut" style="font-size:13px">Up to three photos, one per life stage. The latest stage that has a photo is shown in the tree and on the profile.</p>
+<p class="mut" style="font-size:13px">Up to 5 photos. The tree shows a square face picture; tapping it opens the full photo. The photo marked Recent (or the last one, if none is marked) is the profile picture.</p>
 <div id="phSlots"></div>
 <div class="two"><button class="btn" data-act="closePh">Cancel</button><button class="btn pri" data-act="savePh">Save photos</button></div>
 </div></div>
@@ -353,6 +354,21 @@ div.c{border-style:dashed}div.c b{font-weight:500;color:var(--mut)}
 <button class="btn pri" data-act="closeGen">Return to tree</button>
 </div></div>
 <style>.ggrid{display:grid;gap:8px;grid-template-columns:repeat(var(--gc,2),minmax(0,1fr))}.ggrid .p{width:100%}</style>
+<div class="modal" id="edM"><div class="sheet">
+<div class="sbx"><h2 id="edT" style="font-size:19px">Crop the photo</h2><button class="ib" type="button" data-act="edCancel" aria-label="Close without saving"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<p class="mut" id="edHint" style="font-size:13px"></p>
+<div class="edst" id="edStage"><img id="edImg" alt="Photo being edited" draggable="false"><div class="edbox" id="edBox"><span class="edh" id="edHandle" aria-hidden="true"></span></div></div>
+<div class="acts" id="edTools"><button class="btn" type="button" data-act="edRotate">Rotate</button><button class="btn" type="button" data-act="edReset">Reset</button></div>
+<div class="two"><button class="btn" type="button" data-act="edBack" id="edBack">Back</button><button class="btn pri" type="button" data-act="edNext" id="edNext">Next: pick the face</button></div>
+</div></div>
+<style>
+.edst{position:relative;align-self:center;max-width:100%;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;line-height:0;border-radius:8px;background:#000}
+.edst img{display:block;max-width:100%;max-height:58vh;pointer-events:none}
+.edbox{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);cursor:move;touch-action:none}
+.edbox.sq{border-radius:8px}
+.edh{position:absolute;right:2px;bottom:2px;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--ac);cursor:nwse-resize}
+.edh::before{content:"";position:absolute;inset:-12px}
+</style>
 <div class="pv" id="lb" role="dialog" aria-modal="true" aria-labelledby="lbCap" hidden>
 <button class="ib lbb lbx" data-act="closeZoom" aria-label="Close photo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
 <button class="ib lbb lbn lbp" data-act="zoomPrev" aria-label="Previous photo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
